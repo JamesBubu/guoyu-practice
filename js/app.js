@@ -7,7 +7,7 @@ import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const PET_STAGES = [0, 15, 40, 80, 140];
 
 /* ---------- 小工具 ---------- */
@@ -84,6 +84,7 @@ function home() {
       ${cur ? `<button class="btn primary" data-act="resume">${icon('pencil')} 繼續剛剛的練習</button>` : (!S.hunt.done
         ? `<button class="btn primary" data-act="hunt">${icon('chest')} ${S.hunt.pos > 0 ? '繼續尋寶' : '先來尋寶！'}</button><button class="btn" data-act="daily">${icon('pencil')} 直接練習幾個詞</button>`
         : `<button class="btn primary" data-act="daily">${icon('pencil')} ${doneToday ? '再練習一下' : '開始今天的練習'}</button>`)}
+      ${!cur && bonusLeft().length ? `<button class="btn teal" data-act="bonus">${icon('chest')} 加碼挑戰（還有 ${bonusLeft().length} 個詞）</button>` : ''}
       <div class="row"><button class="btn small" data-act="box">${icon('book')} 詞語寶盒</button>
         ${S.hunt.done ? `<button class="btn small" data-act="hunt">${icon('chest')} 再尋寶一次</button>` : ''}
         <span class="grow"></span><button class="btn small ghost" data-act="parent">${icon('lock')} 家長區</button></div>
@@ -100,6 +101,7 @@ function home() {
     m.querySelector('[data-yes]').onclick = () => { m.close(); startHunt(); };
   });
   on('[data-act=box]', wordBox);
+  on('[data-act=bonus]', startBonus);
   on('[data-act=parent]', parentGate);
   if (S.settings.auto_voice && !home._said) {
     home._said = true; const g = guides();
@@ -149,7 +151,7 @@ function startHunt() {
 function startDaily() {
   const t = today(), ids = W.map(w => w.id);
   const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
-  const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered, allowUnseen: S.hunt.done });
+  const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered, allowUnseen: S.hunt.done, fixedRequired: fixedFor(t) });
   let items = [...pick.review.map(id => ({ id, study: false })), ...pick.learn.map(id => ({ id, study: !S.words[id].seen }))];
   let type = pick.exam ? 'exam' : 'weekday';
   if (!items.length) {                                               // 今天都做完了：再練幾個比較弱的詞（不改盒子）
@@ -157,8 +159,10 @@ function startDaily() {
     items = weak.map(id => ({ id, study: false })); type = 'extra';
     if (!items.length) items = shuffle(ids).slice(0, 5).map(id => ({ id, study: false }));
   } else if (!pick.exam) items = shuffle(items.filter(i => !i.study)).concat(items.filter(i => i.study));
+  if (pick.guaranteeDay && !fixedFor(t) && type === 'exam') { S.exam_required = { date: t, ids: items.map(i => i.id) }; store.save(); }
   startSession(type, items);
 }
+function fixedFor(t) { return S.exam_required && S.exam_required.date === t ? S.exam_required.ids : null; }
 
 /* ---------- 單題流程 ---------- */
 function nextItem() {
@@ -306,7 +310,7 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
   if (!correct) e = errorInfo(skipped);
   else e = { error_type: null, error_detail: R.counts ? { component: null, stroke_index: null, expected_strokes: expectedList().reduce((a, b) => a + (b || 0), 0), written_strokes: R.counts.reduce((a, b) => a + b, 0), self_check: '一樣', count_override: countOverride || undefined, cells: w.chars.map((ch, i) => ({ char: ch.ch, expected_strokes: expectedList()[i], written_strokes: R.counts[i], flag: false })) } : null };
   if (attempt === 1) {
-    if (c.type === 'extra' && st.last_answered === d) { /* 加練不動盒子 */ }
+    if ((c.type === 'extra' || c.type === 'bonus') && st.last_answered === d) { /* 加練、加碼不動盒子 */ }
     else { const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: S.settings.exam_mode ? S.settings.exam_date : null }); box_before = r.box_before; box_after = r.box_after; }
     if (!correct) { st.errors.push(e.error_type); }
     st.last_wrong = !correct;
@@ -379,10 +383,11 @@ function endSession() {
   const c = S.current, s = S.sessions.find(x => x.session_id === c.session_id), d = today();
   s.ended_at = isoTaipei(); s.duration_sec = Math.max(1, Math.round(c.active_ms / 1000));
   if (c.type === 'placement') { S.hunt.pos += S.hunt.batch || c.queue.length; if (S.hunt.pos >= S.hunt.order.length) S.hunt.done = true; }
-  if (c.type !== 'extra') {
+  if (c.type !== 'extra' && c.type !== 'bonus') {
     if (S.streak.last_date !== d) { S.streak.current = S.streak.last_date === addDays(d, -1) ? S.streak.current + 1 : 1; S.streak.best = Math.max(S.streak.best, S.streak.current); S.streak.last_date = d; }
   }
-  S.pet.energy += 3; const sid = c.session_id; S.current = null; store.save(true);
+  S.pet.energy += 3; if (c.type === 'bonus') S.pet.energy += 3;   // 加碼挑戰：阿噗多得能量
+  const sid = c.session_id; S.current = null; store.save(true);
   const items = S.event_log.filter(e => e.session_id === sid && e.attempt === 1);
   const good = items.filter(i => i.result === 'correct').length;
   const gold = W.filter(w => boxState(w.id) === 'gold').length, todo = W.filter(w => boxState(w.id) === 'todo').length;
@@ -392,8 +397,31 @@ function endSession() {
     <h1 style="font-size:40px">${c.type === 'placement' ? '尋寶完成了！' : '今天的練習完成了！'}</h1>
     ${c.type === 'placement' ? `<p style="font-size:24px">這次尋寶寫對了 <b>${good}</b> 個詞。<br>寶箱裡現在有 <b>${gold}</b> 個已收服的詞。</p>` : `<p style="font-size:24px">今天寫對了 <b>${good}</b> 個詞，${esc(S.profile.pet_name)}得到了能量。</p>`}
     ${c.type === 'placement' && !S.hunt.done ? `<p class="muted">還有 ${S.hunt.order.length - S.hunt.pos} 個詞沒有尋寶，下次再繼續。</p>` : ''}
+    ${bonusOffer()}
     <div class="row center"><button class="btn primary" data-rep>${icon('book')} 把今天的紀錄給爸爸媽媽看</button><button class="btn" data-home>${icon('home')} 回首頁</button></div></div>`;
   on('[data-rep]', () => reportView(sid, home)); on('[data-home]', home);
+  on('[data-bonus]', startBonus);
+}
+
+/* ---------- 12/14 加碼挑戰（自願；跳過不顯示任何負面訊息） ---------- */
+function bonusLeft() {
+  const t = today(), ids = W.map(w => w.id);
+  const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
+  const fixed = fixedFor(t);
+  if (!fixed) return [];                       // 今天的必做還沒開始
+  const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered, allowUnseen: S.hunt.done, fixedRequired: fixed });
+  if (!pick.guaranteeDay) return [];
+  // 必做還沒做完就不提供加碼
+  if (pick.review.length + pick.learn.length) return [];
+  return pick.bonus || [];
+}
+function bonusOffer() {
+  const n = bonusLeft().length;
+  return n ? `<div class="row center" style="margin-bottom:10px"><button class="btn teal" data-bonus>${icon('chest')} 加碼挑戰（還有 ${n} 個詞）</button></div>` : '';
+}
+function startBonus() {
+  const ids = bonusLeft();
+  if (ids.length) startSession('bonus', ids.map(id => ({ id, study: !S.words[id].seen })));
 }
 
 /* ---------- 報告 ---------- */
@@ -445,7 +473,7 @@ async function parentHome() {
   const sess = S.sessions.filter(s => s.ended_at).slice().reverse().slice(0, 12);
   const exportAge = S.last_export ? `上次備份：${S.last_export.slice(0, 16).replace('T', ' ')}` : '還沒有備份過';
   app.innerHTML = `<div class="topbar"><button class="btn small" data-back>${icon('back')} 回首頁</button><h2 class="grow">家長區</h2></div>
-   <div class="card"><h3>練習紀錄</h3>${sess.length ? `<table class="t"><tr><th>日期</th><th>類型</th><th>題數</th><th></th></tr>${sess.map(s => `<tr><td>${s.date}（${weekdayZh(s.date)}）</td><td>${{ weekday: '每日', placement: '尋寶', extra: '加練', exam: '考前複習' }[s.session_type] || s.session_type}</td><td>${S.event_log.filter(e => e.session_id === s.session_id && e.attempt === 1).length}</td><td><button class="btn small" data-rep="${s.session_id}">看報告</button></td></tr>`).join('')}</table>` : '<p class="muted">還沒有練習紀錄。</p>'}
+   <div class="card"><h3>練習紀錄</h3>${sess.length ? `<table class="t"><tr><th>日期</th><th>類型</th><th>題數</th><th></th></tr>${sess.map(s => `<tr><td>${s.date}（${weekdayZh(s.date)}）</td><td>${{ weekday: '每日', placement: '尋寶', extra: '加練', bonus: '加碼挑戰', exam: '考前複習' }[s.session_type] || s.session_type}</td><td>${S.event_log.filter(e => e.session_id === s.session_id && e.attempt === 1).length}</td><td><button class="btn small" data-rep="${s.session_id}">看報告</button></td></tr>`).join('')}</table>` : '<p class="muted">還沒有練習紀錄。</p>'}
      <div class="row"><button class="btn small" data-week>本週報告</button><button class="btn small" data-chars>${icon('book')} 以字查詢</button></div></div>
    <div class="card" style="margin-top:12px"><h3>延伸查詢</h3><p class="muted" style="font-size:16px">給家長使用的外部網站連結，會開新分頁。</p>
      <a class="btn small" href="https://stroke-order.learningweb.moe.edu.tw/" target="_blank" rel="noopener noreferrer">到教育部筆順網查詢</a></div>
