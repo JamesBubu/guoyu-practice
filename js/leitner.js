@@ -46,3 +46,64 @@ export function pickDaily(wordIds, states, today, { total = 10, newCap = 3, answ
   return { review, learn: newPick, backlog: due.length - review.length };
 }
 export function boxCounts(wordIds, states) { const c = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; for (const id of wordIds) c[states[id].seen ? states[id].box : 0]++; return c; }
+
+/** 題型分配：看注音寫 60%、聽詞寫 40%，兩種都至少出現一次（題數 ≥ 2 時）。回傳長度 n 的 'zhuyin' | 'audio' 陣列，已打散。 */
+export function planModes(n, rnd = Math.random) {
+  if (n <= 0) return [];
+  let audio = Math.round(n * 0.4);
+  if (n >= 2) { audio = Math.max(1, audio); audio = Math.min(audio, n - 1); }
+  const m = Array.from({ length: n }, (_, i) => i < audio ? 'audio' : 'zhuyin');
+  for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [m[i], m[j]] = [m[j], m[i]]; }
+  return m;
+}
+/** 考前期間：從考前 3 個學習日（含）起，到考試日（含）為止。 */
+export function examActive(settings, today) {
+  if (!settings.exam_mode || !settings.exam_date) return false;
+  return today <= settings.exam_date && today >= (settings.exam_from || addDays0(settings.exam_date, -3));
+}
+function addDays0(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+
+/* ---------- 考前排程（國文小老師 v0.1.0 驗收 P0-1） ----------
+ * 12/13 起：弱詞優先（最近一次答錯／跳過，或盒子 ≤ 1），每日新詞上限 5。
+ * 12/14（考前一天）：上限約 15 題；保證每個「非精熟」的詞至少出現一次（必要時超過 15）。
+ * 其他日子：一般規則（每日 10 題、新詞 3）。 */
+export function isWeak(w) { return w.seen && (w.last_wrong === true || w.box <= 1); }
+export function examPlan(today, settings) {
+  const examDate = settings.exam_date;
+  const before = addDays0(examDate, -1);          // 12/14
+  const from = settings.exam_weak_from || addDays0(examDate, -2);   // 12/13
+  return { active: examActive(settings, today), guaranteeDay: today === before, weakFrom: today >= from && today <= examDate };
+}
+export function planSession(wordIds, states, today, settings, { answeredToday = new Set() } = {}) {
+  const ep = examPlan(today, settings);
+  const exam = ep.active;
+  const total = ep.guaranteeDay ? 15 : (exam ? 12 : (settings.daily_total || 10));
+  const newCap = ep.weakFrom ? 5 : (settings.new_per_day || 3);
+  const avail = id => !answeredToday.has(id);
+  const st = id => states[id];
+  const byWeak = (a, b) => (isWeak(st(b)) - isWeak(st(a))) || (st(a).box - st(b).box) || String(st(a).next_due).localeCompare(String(st(b).next_due)) || a.localeCompare(b);
+  const due = wordIds.filter(id => isDue(st(id), today) && avail(id));
+  const retry = wordIds.filter(id => st(id).seen && st(id).box === 0 && avail(id));     // 待收服（尋寶沒過）：要再練，不算新詞
+  const fresh = wordIds.filter(id => !st(id).seen && avail(id));                        // 從沒出現過的新詞
+  let review = [], newPick = [], backlog = 0;
+  if (!exam) {
+    due.sort((a, b) => st(a).next_due.localeCompare(st(b).next_due) || a.localeCompare(b));
+    const learn = [...retry, ...fresh];
+    newPick = learn.slice(0, newCap);
+    review = due.slice(0, Math.max(0, total - newPick.length));
+    backlog = due.length - review.length;
+  } else {
+    // 弱詞優先：待收服的弱詞＋到期的弱詞 → 其他到期 → 新詞
+    const weakPool = [...retry, ...due].sort(ep.weakFrom ? byWeak : (a, b) => String(st(a).next_due).localeCompare(String(st(b).next_due)) || a.localeCompare(b));
+    newPick = fresh.slice(0, newCap);
+    review = weakPool.slice(0, Math.max(0, total - newPick.length));
+    if (ep.guaranteeDay) {
+      // 保證：每個非精熟（盒子 < 5）且今天還沒答過的詞都要出現（必要時超過 15 題）
+      const chosen = new Set([...review, ...newPick]);
+      review = review.concat(wordIds.filter(id => avail(id) && !chosen.has(id) && st(id).seen && st(id).box < MASTERED).sort(byWeak));
+      newPick = newPick.concat(wordIds.filter(id => avail(id) && !chosen.has(id) && !st(id).seen));
+    }
+    backlog = weakPool.filter(id => !review.includes(id)).length;
+  }
+  return { review, learn: newPick, backlog, exam, guaranteeDay: ep.guaranteeDay, total };
+}

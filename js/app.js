@@ -1,8 +1,8 @@
 import { icon } from './icons.js';
 import { today, isoTaipei, nowMs, addDays, weekdayZh, shuffle, esc, ymdCompact, pad2 } from './util.js';
 import * as store from './store.js';
-import { Pad, setPenSeen, isPenMode } from './pad.js';
-import { applyResult, pickDaily, boxCounts, isDue, isLearning } from './leitner.js';
+import { Pad, setPenSeen, isPenMode, FONT as KAI } from './pad.js';
+import { applyResult, boxCounts, planModes, examActive, planSession } from './leitner.js';
 import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
@@ -48,7 +48,7 @@ function home() {
     <div style="position:relative"><img class="scene" src="img/hero_pet_scene.jpg" alt="${esc(S.profile.hero_name)}和${esc(S.profile.pet_name)}在寫字"></div>
     <div class="menu">
       <div class="greet">嗨，${esc(S.profile.hero_name)}！</div>
-      <div class="row"><span class="chip">${icon('star')} 已收服 ${gold} / ${W.length} 個詞</span>${doneToday ? `<span class="chip">${icon('check')} 今天完成了</span>` : ''}</div>
+      <div class="row"><span class="chip">${icon('star')} 已收服 ${gold} / ${W.length} 個詞</span>${doneToday ? `<span class="chip">${icon('check')} 今天完成了</span>` : ''}${examActive(S.settings, t) ? `<span class="chip">考前複習：小考 ${S.settings.exam_date.slice(5).replace('-', '/')}，兩種寫法都會練到</span>` : ''}</div>
       <div class="card pet-card"><img class="petimg" src="img/pet_teal.jpg" alt="${esc(S.profile.pet_name)}"><div class="grow"><b style="font-size:22px">${esc(S.profile.pet_name)}</b> <span class="muted">第 ${st + 1} 階</span>
         <div class="energy" style="margin:8px 0"><i style="width:${nextT ? Math.min(100, (S.pet.energy - PET_STAGES[st]) / (nextT - PET_STAGES[st]) * 100) : 100}%"></i></div>
         <span class="muted" style="font-size:16px">${doneToday ? `${esc(S.profile.pet_name)}說：今天好棒！` : `${esc(S.profile.pet_name)}說：我們來練習圈詞吧！`}</span></div></div>
@@ -89,10 +89,10 @@ function wordDetail(id) {
 
 /* ---------- 開始練習 ---------- */
 function newSid(d) { S.counters[d] = (S.counters[d] || 0) + 1; return `${d}-${S.counters[d]}`; }
-function modesFor(n) { const first = Math.random() < .5; return Array.from({ length: n }, (_, i) => (i % 2 === 0) === first ? 'audio' : 'zhuyin'); }
+// 題型：看注音寫 60%、聽詞寫 40%（見 leitner.js planModes）
 function startSession(type, items) {
   if (!items.length) { toast('現在沒有要練習的詞囉！'); return; }
-  const d = today(), sid = newSid(d), modes = modesFor(items.length);
+  const d = today(), sid = newSid(d), modes = planModes(items.length);
   S.sessions.push({ session_id: sid, date: d, session_type: type, started_at: isoTaipei(), ended_at: null, duration_sec: null, planned: items.length });
   S.current = { session_id: sid, type, queue: items.map((it, i) => ({ ...it, mode: modes[i] })), idx: 0, seq: 0, started_ms: nowMs(), active_ms: 0 };
   store.save(); store.requestPersist(); nextItem();
@@ -110,14 +110,14 @@ function startHunt() {
 function startDaily() {
   const t = today(), ids = W.map(w => w.id);
   const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
-  let pick = pickDaily(ids, S.words, t, { total: S.settings.daily_total, newCap: S.settings.new_per_day, answeredToday: answered });
-  let items = [...pick.review.map(id => ({ id, study: false })), ...pick.learn.map(id => ({ id, study: true }))];
-  let type = 'weekday';
+  const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered });
+  let items = [...pick.review.map(id => ({ id, study: false })), ...pick.learn.map(id => ({ id, study: !S.words[id].seen }))];
+  let type = pick.exam ? 'exam' : 'weekday';
   if (!items.length) {                                               // 今天都做完了：再練幾個比較弱的詞（不改盒子）
     const weak = ids.filter(id => S.words[id].seen && S.words[id].box <= 3).sort((a, b) => S.words[a].box - S.words[b].box).slice(0, 5);
     items = weak.map(id => ({ id, study: false })); type = 'extra';
     if (!items.length) items = shuffle(ids).slice(0, 5).map(id => ({ id, study: false }));
-  } else items = shuffle(items.filter(i => !i.study)).concat(items.filter(i => i.study));
+  } else if (!pick.exam) items = shuffle(items.filter(i => !i.study)).concat(items.filter(i => i.study));
   startSession(type, items);
 }
 
@@ -169,15 +169,24 @@ function writeScreen() {
 
 function expectedList() { return R.w.chars.map(c => c.strokes); }
 function checkPhase() {
-  R.phase = 'check'; pad.enabled = false; pad.setOverlay(true);
+  R.phase = 'check'; pad.enabled = false; pad.setOverlay(true); app.querySelector('.prompt')?.classList.add('hide');
   const w = R.w, counts = pad.countsPerCell(), exp = expectedList();
   R.counts = counts; R.short = counts.map((n, i) => exp[i] != null && n < exp[i] ? i : -1).filter(i => i >= 0);
   const fb = $('#fb');
-  $('.pad-actions').innerHTML = `<button class="btn" data-ov>${icon('eye')} 只看我的字</button>`; $('.pad-actions').nextElementSibling.innerHTML = '';
+  $('.pad-actions').innerHTML = `<button class="btn" data-ov>${icon('eye')} 只看我的字</button><button class="btn" data-side>${icon('book')} 並排對照</button>`; $('.pad-actions').nextElementSibling.innerHTML = '';
+  if (!$('#side')) $('.padwrap').insertAdjacentHTML('afterend', '<div id="side" class="side hide"></div>');
   fb.innerHTML = `<div class="bubble">藍綠色是標準字。你寫的，跟標準字一樣嗎？<br><span class="muted" style="font-size:18px">哪一格不一樣，可以點一下那一格。</span></div>
     <div class="row center" style="margin-top:10px"><button class="btn primary" data-same>${icon('check')} 一模一樣</button><button class="btn" data-diff>有一點不一樣</button></div>`;
   let ov = true;
   on('[data-ov]', e => { ov = !ov; pad.setOverlay(ov); e.currentTarget.innerHTML = ov ? `${icon('eye')} 只看我的字` : `${icon('eye')} 疊上標準字`; });
+  on('[data-side]', e => {                       // 並排對照：不疊圖，標準字另外並排顯示
+    const side = $('#side'); const show = side.classList.contains('hide');
+    side.classList.toggle('hide', !show);
+    if (show) { side.innerHTML = `<div class="muted" style="font-size:18px;margin-bottom:4px">標準字</div><div class="side-cells">${w.chars.map(c => `<div class="side-cell kai">${esc(c.ch)}</div>`).join('')}</div>`; pad.setOverlay(false); ov = false; }
+    else { pad.setOverlay(true); ov = true; }
+    e.currentTarget.innerHTML = show ? `${icon('book')} 疊圖對照` : `${icon('book')} 並排對照`;
+    $('[data-ov]').innerHTML = ov ? `${icon('eye')} 只看我的字` : `${icon('eye')} 疊上標準字`;
+  });
   pad.c.onclick = ev => { const r = pad.c.getBoundingClientRect(); const i = Math.max(0, Math.min(pad.n - 1, Math.floor((ev.clientX - r.left) / r.width * pad.n))); R.flagged.has(i) ? R.flagged.delete(i) : R.flagged.add(i); pad.setFlags(R.flagged); };
   play('audio/ui/self_check.mp3');
   on('[data-same]', () => {
@@ -187,17 +196,42 @@ function checkPhase() {
        <div class="row center" style="margin-top:10px"><button class="btn primary" data-look>我再對照看看</button><button class="btn small ghost" data-ok>我看過了，真的一樣</button></div>`;
       play('audio/ui/stroke_hint.mp3');
       on('[data-look]', () => { R.flagged = new Set(R.short); pad.setFlags(R.flagged); checkPhaseUI(); });
-      on('[data-ok]', () => { R.overrideOk = true; finalize({ correct: true, countOverride: true }); });
+      on('[data-ok]', () => { R.overrideOk = true; if (needsZoom(w) && !R.zoomDone) { R.pendingOverride = true; zoomCheck(w); return; } finalize({ correct: true, countOverride: true }); });
       return;
     }
+    if (needsZoom(w) && !R.zoomDone) { zoomCheck(w); return; }
     finalize({ correct: true });
   });
   on('[data-diff]', () => finalize({ correct: false }));
 }
+/* 有易錯點的詞：按「一模一樣」前，先放大標準字，逐字問「你的字這裡有這一點嗎？」 */
+function needsZoom(w) { return w.chars.some(c => c.tips && c.tips.length); }
+function zoomCheck(w, k = 0) {
+  const idx = w.chars.map((c, i) => (c.tips && c.tips.length) ? i : -1).filter(i => i >= 0);
+  if (k >= idx.length) { R.zoomDone = true; finalize({ correct: true, countOverride: !!R.pendingOverride }); return; }
+  const i = idx[k], ch = w.chars[i], tip = ch.tips[0];
+  const dot = ch.tips.some(t => t.type === '漏點');
+  const q = dot ? '你的字這裡有這一點嗎？' : '你的字這裡，和標準字一樣嗎？';
+  const fb = $('#fb');
+  // 從孩子的畫布裁出這一格，放大並排
+  const src = pad.c, cs = pad.cell, dpr = pad.dpr;
+  fb.innerHTML = `<div class="bubble" style="border-color:var(--coral)"><b>放大看看「${esc(ch.ch)}」</b><br>${esc(tip.desc)}</div>
+    <div class="zoom-row"><div class="zoom-box"><div class="muted">標準字</div><canvas data-zc width="300" height="300"></canvas></div>
+    <div class="zoom-box"><div class="muted">你寫的</div><canvas data-zu width="300" height="300"></canvas></div></div>
+    <div class="bubble" style="font-size:26px;font-weight:700">${q}</div>
+    <div class="row center"><button class="btn primary" data-zy>${dot ? '有' : '一樣'}</button><button class="btn" data-zn>${dot ? '沒有' : '不一樣'}</button></div>`;
+  const zc = fb.querySelector('[data-zc]'), zu = fb.querySelector('[data-zu]');
+  for (const cv of [zc, zu]) { cv.style.width = '200px'; cv.style.height = '200px'; }
+  { const ctx = zc.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.fillStyle = '#2f858a'; ctx.font = `250px ${KAI}`; ctx.textAlign = 'center'; ctx.fillText(ch.ch, 150, 150 + 90); }
+  { const ctx = zu.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.drawImage(src, i * cs * dpr, 0, cs * dpr, cs * dpr, 0, 0, 300, 300); }
+  fb.scrollIntoView({ block: 'nearest' });
+  on('[data-zy]', () => zoomCheck(w, k + 1));
+  on('[data-zn]', () => { R.flagged.add(i); R.zoomMissed = true; finalize({ correct: false }); });
+}
 function checkPhaseUI() {      // 再對照一次：回到比對畫面（保留標記）
   const fb = $('#fb');
   fb.innerHTML = `<div class="bubble">對照看看，點一下不一樣的格子。</div><div class="row center" style="margin-top:10px"><button class="btn primary" data-diff>有一點不一樣</button><button class="btn small ghost" data-same2>還是一樣</button></div>`;
-  on('[data-diff]', () => finalize({ correct: false })); on('[data-same2]', () => { R.overrideOk = true; finalize({ correct: true, countOverride: true }); });
+  on('[data-diff]', () => finalize({ correct: false })); on('[data-same2]', () => { R.overrideOk = true; if (needsZoom(R.w) && !R.zoomDone) { R.pendingOverride = true; zoomCheck(R.w); return; } finalize({ correct: true, countOverride: true }); });
 }
 
 function errorInfo(skipped) {
@@ -224,7 +258,7 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
     if (c.type === 'extra' && st.last_answered === d) { /* 加練不動盒子 */ }
     else { const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: S.settings.exam_mode ? S.settings.exam_date : null }); box_before = r.box_before; box_after = r.box_after; }
     if (!correct) { st.errors.push(e.error_type); }
-    else if (box_after === 5 && box_before !== 5) { /* 收服 */ }
+    st.last_wrong = !correct;
   }
   const seq = ++c.seq, mode = R.item.mode;
   S.event_log.push({
@@ -234,6 +268,11 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
     result: skipped ? 'skipped' : (correct ? 'correct' : 'wrong'), error_type: e.error_type, error_detail: e.error_detail, child_text: null,
     attempt, time_spent_sec: t_spent, box_before: attempt === 1 ? box_before : st.box, box_after: attempt === 1 ? box_after : st.box, hint_used: R.hint || undefined,
   });
+  if (attempt === 1) {
+    const flaggedCells = (e.error_detail?.cells || []).map((cl, i) => ({ cl, i })).filter(x => x.cl.flag);
+    const wrongCells = !correct ? (skipped ? w.chars.map((_, i) => i) : (flaggedCells.length ? flaggedCells.map(x => x.i) : w.chars.map((_, i) => i))) : [];
+    recordChars(w, correct, skipped ? '想不起來' : (e.error_type || '字形不同（自評）'), wrongCells, mode, c.session_id, attempt);
+  }
   if (correct) S.pet.energy += attempt === 1 ? 2 : 1;
   c.active_ms += nowMs() - R.t0; store.save();
   feedback({ correct, skipped, attempt, placement });
@@ -255,7 +294,7 @@ function feedback({ correct, skipped, attempt, placement }) {
   const flaggedCells = R.w.chars.map((c, i) => ({ c, i })).filter(({ i }) => R.flagged.has(i) || R.short?.includes(i));
   const tips = flaggedCells.flatMap(({ c }) => c.tips.map(t => `「${c.ch}」${t.desc}`));
   const allTips = tips.length ? tips : R.w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`));
-  const std = `<div class="zhuyin-big zy" style="font-size:34px">${esc(w.word)}　${esc(w.zhuyin)}</div>`;
+  const std = `<div style="font-size:34px"><span class="kai" style="font-size:64px">${esc(w.word)}</span>　<span class="zy zhuyin-big" style="font-size:34px">${esc(w.zhuyin)}</span></div>`;
   if (skipped || placement || attempt === 2) {
     play(attempt === 2 ? 'audio/ui/retry2.mp3' : 'audio/ui/retry.mp3');
     const msg = placement ? `${esc(S.profile.pet_name)}把這個詞收進「待收服」，我們之後再一起練習。` : (attempt === 2 ? '看了又寫了一次，很棒！我們之後還會再見面。' : '沒關係，我們之後再練習。');
@@ -267,6 +306,21 @@ function feedback({ correct, skipped, attempt, placement }) {
     <div class="row center" style="margin-top:10px"><button class="btn teal" data-p>${icon('speaker')} 聽一聽</button><button class="btn primary" data-again>${icon('pencil')} 再寫一次</button></div>`;
   on('[data-p]', () => play(w.audio));
   on('[data-again]', () => { R = { ...R, attempt: 2, t0: nowMs(), phase: 'write', done: false, flagged: new Set(), counts: null, short: null, overrideOk: false }; writeScreen(); });
+}
+
+/** 以「字」為單位的錯誤索引（家長查詢用）。和詞的盒子分開；生字模式的紀錄之後放在 S.chars。 */
+function recordChars(w, correct, errType, wrongIdx, mode, sid, attempt) {
+  S.char_index ||= {};
+  w.chars.forEach((ch, i) => {
+    const e = S.char_index[ch.ch] ||= { char: ch.ch, attempts: 0, correct: 0, wrong: 0, errors: {}, words: [], lessons: [] };
+    e.attempts++;
+    if (!e.lessons.includes(w.lesson)) e.lessons.push(w.lesson);
+    if (!e.words.some(x => x.word === w.word)) e.words.push({ word: w.word, lesson: w.lesson, index: i });
+    if (correct) { e.correct++; return; }
+    if (!wrongIdx.includes(i)) return;                         // 該字所在的格沒有被標出問題，不算這個字錯
+    e.wrong++; e.errors[errType] = (e.errors[errType] || 0) + 1;
+    e.last = { date: today(), word: w.word, error_type: errType, mode };
+  });
 }
 
 /* ---------- 結束一個練習 ---------- */
@@ -311,6 +365,16 @@ function weekReportView(back) {
   on('[data-back]', back); on('[data-txt]', () => download(`guoyu_report_${day}_week.txt`, txt, 'text/plain')); on('[data-json]', () => download(`guoyu_report_${day}_week.json`, JSON.stringify(r, null, 2)));
 }
 
+/* ---------- 以字查詢（家長） ---------- */
+function charIndexView(back) {
+  const all = Object.values(S.char_index || {}).sort((a, b) => b.wrong - a.wrong || b.attempts - a.attempts);
+  const row = c => `<tr><td class="kai" style="font-size:30px">${esc(c.char)}</td><td>${c.words.map(x => `${esc(x.word)}（第${x.lesson}課）`).join('、')}</td><td>${c.attempts}</td><td>${c.wrong}</td><td>${Object.entries(c.errors).map(([k, v]) => `${esc(k)}×${v}`).join('、') || '—'}</td><td>${c.last ? `${c.last.date} ${esc(c.last.word)}` : '—'}</td></tr>`;
+  app.innerHTML = `<div class="topbar"><button class="btn small" data-back>${icon('back')} 回去</button><h2 class="grow">以字查詢（圈詞裡的字）</h2></div>
+   <p class="muted">圈詞是以「詞」記錄複習；這裡把每一格的字另外累計，方便找出詞裡哪一個字常寫不好。${Object.keys(S.chars || {}).length ? '' : '生字模式（以字複習）還沒有開始。'}</p>
+   ${all.length ? `<table class="t"><tr><th>字</th><th>出現在</th><th>出現次數</th><th>有問題次數</th><th>類型</th><th>最近</th></tr>${all.map(row).join('')}</table>` : '<p class="muted">還沒有紀錄。</p>'}`;
+  on('[data-back]', back);
+}
+
 /* ---------- 家長區 ---------- */
 async function sha(pin, salt) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 function pinPad(title, sub, onDone) {
@@ -330,8 +394,10 @@ async function parentHome() {
   const sess = S.sessions.filter(s => s.ended_at).slice().reverse().slice(0, 12);
   const exportAge = S.last_export ? `上次備份：${S.last_export.slice(0, 16).replace('T', ' ')}` : '還沒有備份過';
   app.innerHTML = `<div class="topbar"><button class="btn small" data-back>${icon('back')} 回首頁</button><h2 class="grow">家長區</h2></div>
-   <div class="card"><h3>練習紀錄</h3>${sess.length ? `<table class="t"><tr><th>日期</th><th>類型</th><th>題數</th><th></th></tr>${sess.map(s => `<tr><td>${s.date}（${weekdayZh(s.date)}）</td><td>${{ weekday: '每日', placement: '尋寶', extra: '加練' }[s.session_type] || s.session_type}</td><td>${S.event_log.filter(e => e.session_id === s.session_id && e.attempt === 1).length}</td><td><button class="btn small" data-rep="${s.session_id}">看報告</button></td></tr>`).join('')}</table>` : '<p class="muted">還沒有練習紀錄。</p>'}
-     <div class="row"><button class="btn small" data-week>本週報告</button></div></div>
+   <div class="card"><h3>練習紀錄</h3>${sess.length ? `<table class="t"><tr><th>日期</th><th>類型</th><th>題數</th><th></th></tr>${sess.map(s => `<tr><td>${s.date}（${weekdayZh(s.date)}）</td><td>${{ weekday: '每日', placement: '尋寶', extra: '加練', exam: '考前複習' }[s.session_type] || s.session_type}</td><td>${S.event_log.filter(e => e.session_id === s.session_id && e.attempt === 1).length}</td><td><button class="btn small" data-rep="${s.session_id}">看報告</button></td></tr>`).join('')}</table>` : '<p class="muted">還沒有練習紀錄。</p>'}
+     <div class="row"><button class="btn small" data-week>本週報告</button><button class="btn small" data-chars>${icon('book')} 以字查詢</button></div></div>
+   <div class="card" style="margin-top:12px"><h3>延伸查詢</h3><p class="muted" style="font-size:16px">給家長使用的外部網站連結，會開新分頁。</p>
+     <a class="btn small" href="https://stroke-order.learningweb.moe.edu.tw/" target="_blank" rel="noopener noreferrer">到教育部筆順網查詢</a></div>
    <div class="card" style="margin-top:12px"><h3>備份與還原（進度只存在這台 iPad）</h3><p class="muted">${exportAge}。瀏覽器可能在長期不用時清除資料，請定期備份；備份檔不會上傳到任何地方。<br>儲存狀態：${persisted ? '已要求持久儲存' : '一般儲存（可能被系統清除）'}</p>
      <div class="row"><button class="btn small primary" data-export>${icon('download')} 匯出進度</button><button class="btn small" data-share>分享／存到「檔案」</button><label class="btn small">${icon('upload')} 匯入進度<input type="file" accept="application/json,.json" data-import hidden></label><button class="btn small ghost" data-persist>要求持久儲存</button></div></div>
    <div class="card" style="margin-top:12px"><h3>設定</h3>
@@ -339,6 +405,7 @@ async function parentHome() {
      <label class="f">寵物名字<input type="text" data-pet value="${esc(S.profile.pet_name)}" maxlength="8"></label>
      <label class="f">報告上的稱呼（可留白，建議不要寫真實姓名）<input type="text" data-nick value="${esc(S.profile.child_nickname)}" maxlength="10"></label>
      <label class="f">小考日期<input type="date" data-exam value="${S.settings.exam_date || ''}"></label>
+     <label class="f">考前複習開始日<input type="date" data-examfrom value="${S.settings.exam_from || ''}"></label>
      <label class="f"><span><input type="checkbox" data-examon ${S.settings.exam_mode ? 'checked' : ''}> 考前模式：小考前一天一定再複習一次</span></label>
      <label class="f"><span><input type="checkbox" data-auto ${S.settings.auto_voice ? 'checked' : ''}> 進入畫面自動播放語音</span></label>
      <div class="row"><button class="btn small primary" data-savecfg>儲存設定</button><button class="btn small ghost" data-setpin>更換 PIN</button></div></div>
@@ -348,13 +415,14 @@ async function parentHome() {
   on('[data-back]', home);
   app.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => reportView(b.dataset.rep, parentHome));
   on('[data-week]', () => weekReportView(parentHome));
+  on('[data-chars]', () => charIndexView(parentHome));
   const exportText = () => JSON.stringify({ export_version: 1, app: 'guoyu-juanci', exported_at: isoTaipei(), state: S }, null, 1);
   const fname = () => `guoyu_progress_${ymdCompact(today())}.json`;
   on('[data-export]', () => { download(fname(), exportText()); S.last_export = isoTaipei(); store.save(true); setTimeout(parentHome, 300); });
   on('[data-share]', async () => { if (await share(fname(), exportText(), 'application/json')) { S.last_export = isoTaipei(); store.save(true); } else toast('這台裝置不支援分享，請改按「匯出進度」'); });
   on('[data-persist]', async () => { toast((await store.requestPersist()) ? '已要求持久儲存' : '瀏覽器沒有答應（加到主畫面後通常比較不會被清除）'); });
   $('[data-import]').onchange = ev => importFile(ev.target.files[0]);
-  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); S.settings.exam_date = $('[data-exam]').value || null; S.settings.exam_mode = $('[data-examon]').checked; S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
+  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); S.settings.exam_date = $('[data-exam]').value || null; S.settings.exam_from = $('[data-examfrom]').value || null; S.settings.exam_mode = $('[data-examon]').checked; S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
   on('[data-setpin]', () => { S.settings.pin_hash = null; store.save(true); parentGate(); });
   on('[data-reset]', () => { const m = modal(`<div class="center"><h3>清除全部進度？</h3><p>會先把目前資料放進一份「還原備份」，但建議先匯出。</p><div class="row center"><button class="btn" data-no>不要</button><button class="btn primary" data-yes>清除</button></div></div>`); m.querySelector('[data-no]').onclick = () => m.close(); m.querySelector('[data-yes]').onclick = async () => { m.close(); S = await store.resetAll(W); home(); }; });
 }
