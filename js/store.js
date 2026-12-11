@@ -33,6 +33,7 @@ function migrate(s, words) {          // 新增詞時補齊
   for (const w of words) if (!s.words[w.id]) s.words[w.id] = newWordState();
   s.settings = Object.assign({ auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', daily_total: 10, new_per_day: 3 }, s.settings || {});
   s.counters ||= {}; s.sessions ||= []; s.event_log ||= [];
+  s.hunt ||= { done: false, order: null, pos: 0, session_id: null }; s.pet ||= { energy: 0 }; s.streak ||= { current: 0, best: 0, last_date: null }; s.profile ||= { child_nickname: '', hero_name: '小蕓', pet_name: '阿噗', created_at: isoTaipei() };
   s.chars ||= {}; s.char_index ||= {}; s.schema_version = SCHEMA;
   return s;
 }
@@ -40,6 +41,7 @@ export async function load(words) {
   let s = null;
   try { s = await idbGet('state'); } catch (e) { /* 退回 localStorage */ }
   if (!s) { try { s = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { s = null; } }
+  if (s && !rawIsValid(s)) { const err = new Error('stored state invalid'); err.badState = s; throw err; }
   state = s ? migrate(s, words) : freshState(words);
   return state;
 }
@@ -53,8 +55,23 @@ export function save(now = false) {
   if (now) return doit();
   saveTimer = setTimeout(doit, 250);
 }
-export async function backupBeforeReplace() { try { await idbSet('state_backup', { at: isoTaipei(), state }); } catch (e) { /* ignore */ } }
+export async function backupBeforeReplace() {
+  const b = { at: isoTaipei(), state };
+  try { await idbSet('state_backup', b); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(LS + '_backup', JSON.stringify(b)); } catch (e) { /* ignore */ }
+}
 export async function replaceState(s, words) { await backupBeforeReplace(); state = migrate(s, words); await save(true); return state; }
+export async function getBackup() {
+  let b = null;
+  try { b = await idbGet('state_backup'); } catch (e) { /* ignore */ }
+  if (!b) { try { b = JSON.parse(localStorage.getItem(LS + '_backup') || 'null'); } catch (e) { b = null; } }
+  return b && b.state ? b : null;
+}
+export async function restoreBackup(words) {
+  const b = await getBackup(); if (!b) return null;
+  state = migrate(b.state, words); await save(true); return state;
+}
+export function rawIsValid(s) { return !!s && typeof s === 'object' && s.words && typeof s.words === 'object' && !Array.isArray(s.words); }
 export async function resetAll(words) { await backupBeforeReplace(); state = freshState(words); await save(true); return state; }
 export async function requestPersist() {
   try { if (navigator.storage?.persist) return await navigator.storage.persist(); } catch (e) { /* ignore */ }

@@ -50,7 +50,7 @@ export function makeSessionReport(state, sid, words) {
   for (const i of items) { const g = segs[i.segment] ||= { segment: i.segment, done_items: 0, duration_sec: 0 }; g.done_items++; g.duration_sec += i.time_spent_sec || 0; }
   const bc = boxCounts(wordIds, state.words);
   return {
-    schema_version: '1.1', report_type: 'session', unit: 'word', child: state.profile.child_nickname || '學習者',
+    schema_version: '1.1', report_type: 'session', unit: 'word', child: state.profile.child_nickname || state.profile.hero_name || '小蕓',
     generated_at: isoTaipei(),
     session: {
       session_id: s.session_id, date: s.date, session_type: s.session_type, started_at: s.started_at, ended_at: s.ended_at || null,
@@ -70,7 +70,7 @@ export function makeSessionReport(state, sid, words) {
     char_mode: { unit: 'char', chars: state.chars || {} },
     state_snapshot: {
       boxes: bc,
-      per_char: words.filter(w => state.words[w.id].seen).map(w => ({ char: w.word, box: state.words[w.id].box, next_due: state.words[w.id].next_due, errors: state.words[w.id].errors.slice(-5) })),
+      per_word: words.filter(w => state.words[w.id].seen).map(w => ({ word: w.word, box: state.words[w.id].box, next_due: state.words[w.id].next_due, errors: state.words[w.id].errors.slice(-5) })),
     },
   };
 }
@@ -87,14 +87,14 @@ export function makeWeekReport(state, endDate, words) {
   for (const s of sess) { const d = days[s.date] ||= { date: s.date, sessions: 0, duration_sec: 0 }; d.sessions++; d.duration_sec += s.duration_sec || 0; }
   const wordIds = words.map(w => w.id);
   return {
-    schema_version: '1.1', report_type: 'week', unit: 'word', child: state.profile.child_nickname || '學習者', generated_at: isoTaipei(),
+    schema_version: '1.1', report_type: 'week', unit: 'word', child: state.profile.child_nickname || state.profile.hero_name || '小蕓', generated_at: isoTaipei(),
     week: { start, end: endDate, days: Object.values(days) },
     items,
     summary: { items_total: scored.length, items_correct: scored.filter(i => i.result === 'correct').length, error_type_counts: errCounts, streak_days: state.streak.current, modes: modeCounts(items) },
     char_index_week: charIndexOf(state.event_log.filter(e => sids.has(e.session_id)), words),
     char_index_all: Object.values(state.char_index || {}).sort((a, b) => b.wrong - a.wrong),
     char_mode: { unit: 'char', chars: state.chars || {} },
-    state_snapshot: { boxes: boxCounts(wordIds, state.words), per_char: words.filter(w => state.words[w.id].seen).map(w => ({ char: w.word, box: state.words[w.id].box, next_due: state.words[w.id].next_due, errors: state.words[w.id].errors.slice(-5) })) },
+    state_snapshot: { boxes: boxCounts(wordIds, state.words), per_word: words.filter(w => state.words[w.id].seen).map(w => ({ word: w.word, box: state.words[w.id].box, next_due: state.words[w.id].next_due, errors: state.words[w.id].errors.slice(-5) })) },
   };
 }
 
@@ -125,7 +125,7 @@ export function makeText(r) {
   for (const i of r.items) {
     const res = i.result === 'correct' ? '對' : i.result === 'wrong' ? '錯' : i.result === 'skipped' ? '跳過' : i.result;
     const seg = i.segment === 'placement' ? '尋寶' : i.segment === 'review' ? '複習' : i.segment === 'new' ? '新詞' : i.segment;
-    L.push(`${i.seq} ${hhmm(i.timestamp)} ${seg} ${i.prompt_mode ? MODE_LABEL[i.prompt_mode] + ' ' : ''}${i.target} ${res}${i.error_type ? ' ' + i.error_type : ''}${i.error_detail?.cells ? '(' + i.error_detail.cells.filter(c => c.flag).map(c => c.char).join('') + ')' : ''}${i.hint_used ? ' 用了提示' : ''} ${i.time_spent_sec}秒`);
+    L.push(`${i.seq} ${hhmm(i.timestamp)} ${seg} ${i.prompt_mode ? MODE_LABEL[i.prompt_mode] + ' ' : ''}${i.target} ${res}${i.error_type ? ' ' + i.error_type : ''}${(() => { const f = (i.error_detail?.cells || []).filter(c => c.flag).map(c => c.char); return f.length ? '(' + f.join('、') + ')' : ''; })()}${i.error_detail?.count_override ? '［筆數比標準字少，孩子看過後仍選「一樣」］' : ''}${i.hint_used ? ' 用了提示' : ''} ${i.time_spent_sec}秒`);
   }
   return L.join('\n');
 }

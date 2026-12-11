@@ -57,6 +57,7 @@ h1,h2,h3 { margin:.2em 0; }
 .wcard .z { font-size:16px; color:var(--muted); }
 .wcard.gold { background:#fff3cf; border-color:var(--gold); }
 .wcard.todo { background:#fff6ec; }
+.wcard.known { background:#e3f3f3; border-color:#2f858a; }
 .tag { position:absolute; top:8px; right:10px; font-size:14px; font-weight:700; padding:2px 10px; border-radius:12px; background:#f0e0c8; }
 .gold .tag { background:var(--gold); color:#fff; } .prac .tag { background:var(--teal); color:#fff; }
 /* 對話框 */

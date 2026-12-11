@@ -10,7 +10,7 @@ export class Pad {
   constructor(canvas, opts) {
     this.c = canvas; this.ctx = canvas.getContext('2d');
     this.chars = opts.chars; this.n = opts.chars.length; this.cell = opts.cell; this.onChange = opts.onChange || (() => { });
-    this.strokes = []; this.cur = null; this.enabled = true; this.overlay = null; this.inkAlpha = 1; this.flags = new Set(); this.ghost = false;
+    this.strokes = []; this.cur = null; this.enabled = true; this.overlay = null; this.inkAlpha = 1; this.flags = new Set(); this.ghost = false; this.flagNotes = {};
     this.activeId = null; this.lastStrokeCount = 0;
     this._resize();
     const c = this.c;
@@ -91,7 +91,7 @@ export class Pad {
   undo() { this.strokes.pop(); this.render(); this.onChange(this); }
   setOverlay(on) { this.overlay = on ? this.chars : null; this.render(); }
   setInkAlpha(a) { this.inkAlpha = a; this.render(); }
-  setFlags(set) { this.flags = new Set(set); this.render(); }
+  setFlags(set, notes = {}) { this.flags = new Set(set); this.flagNotes = notes || {}; this.render(); }
   setGhost(on) { this.ghost = on; this.render(); }
   cellOf(pts) { const b = bbox(pts); const cx = (b.x0 + b.x1) / 2; return Math.max(0, Math.min(this.n - 1, Math.floor(cx / this.cell))); }
   countsPerCell() { const cnt = Array(this.n).fill(0); for (const s of this.strokes) cnt[this.cellOf(s.pts)]++; return cnt; }
@@ -104,6 +104,18 @@ export class Pad {
       ctx.strokeStyle = '#e3a592'; ctx.lineWidth = 1.2; ctx.setLineDash([7, 7]);
       ctx.beginPath(); ctx.moveTo(x + cs / 2, 4); ctx.lineTo(x + cs / 2, cs - 4); ctx.moveTo(x + 4, cs / 2); ctx.lineTo(x + cs - 4, cs / 2); ctx.stroke(); ctx.setLineDash([]);
       if (this.ghost) this._glyph(this.chars[i], x, 'rgba(120,120,120,0.22)');
+      if (this.flags.has(i)) {                                       // 明顯的橘色粗框
+        ctx.save(); ctx.strokeStyle = '#e0632f'; ctx.lineWidth = Math.max(6, cs / 32); ctx.setLineDash([]);
+        ctx.strokeRect(x + ctx.lineWidth / 2 + 1, ctx.lineWidth / 2 + 1, cs - ctx.lineWidth - 2, cs - ctx.lineWidth - 2); ctx.restore();
+        const note = this.flagNotes[i];
+        if (note) {
+          const fs = Math.max(15, Math.round(cs * 0.11)); ctx.font = `bold ${fs}px "PingFang TC","Noto Sans TC",sans-serif`;
+          const tw = ctx.measureText(note).width, pad = fs * 0.45, bw = tw + pad * 2, bh = fs * 1.6;
+          ctx.fillStyle = '#e0632f'; const bx = x + (cs - bw) / 2, by = cs - bh - 8;
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, bh / 2) : ctx.rect(bx, by, bw, bh); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(note, x + cs / 2, by + bh / 2 + 1);
+        }
+      }
     }
     for (const s of this.strokes) for (let i = 0; i < s.pts.length - 1; i++) this._line(s.pts[i], s.pts[i + 1], s.pen);
     for (const s of this.strokes) if (s.pts.length === 1) this._seg(s, 0);

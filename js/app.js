@@ -6,18 +6,47 @@ import { applyResult, boxCounts, planModes, examActive, planSession } from './le
 import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
-let W = [], byId = {}, S = null, R = null, pad = null;
-const VERSION = '0.1.0';
+let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
+const VERSION = '0.1.1';
 const PET_STAGES = [0, 15, 40, 80, 140];
 
 /* ---------- 小工具 ---------- */
 const $ = s => app.querySelector(s);
 function on(sel, fn) { const e = typeof sel === 'string' ? $(sel) : sel; if (e) e.onclick = fn; return e; }
-let aud = null;
-function play(path) { try { if (aud) aud.pause(); aud = new Audio(path); const p = aud.play(); if (p && p.catch) p.catch(() => { }); return aud; } catch (e) { return null; } }
-function cheerAudio() { play(`audio/ui/cheer${pad2(1 + Math.floor(Math.random() * 10))}.mp3`); }
-function boxState(id) { const w = S.words[id]; if (!w.seen || w.box === 0) return 'todo'; return w.box >= 4 ? 'gold' : 'prac'; }
-const STATE_LABEL = { todo: '待收服', prac: '練習中', gold: '已收服' };
+let aud = null, seqGen = 0;
+function play(path, keepSeq = false) { if (!keepSeq) seqGen++; try { if (aud) aud.pause(); aud = new Audio(path); const p = aud.play(); if (p && p.catch) p.catch(() => { }); return aud; } catch (e) { return null; } }
+/** 依序播放：前一段播完才播下一段（避免旁白蓋掉題目語音）。任何一次 play() 都會中斷排隊。 */
+function playSeq(paths) {
+  paths = paths.filter(Boolean); if (!paths.length) return;
+  const gen = ++seqGen;
+  if (aud && !aud.paused && !aud.ended && /\/audio\/ui\//.test(aud.src)) {   // 上一段介面語音還沒播完：等它播完
+    const prev = aud; prev.addEventListener('ended', () => { if (aud === prev && gen === seqGen) { seqGen--; playSeq(paths); } }, { once: true }); return;
+  }
+  let k = 0;
+  const step = () => {
+    const a = play(paths[k], true); if (!a) return;
+    const mine = a;
+    a.addEventListener('ended', () => { k++; if (aud === mine && gen === seqGen && k < paths.length) { seqGen--; step(); } }, { once: true });
+  };
+  step();
+}
+const ui = n => `audio/ui/${n}.mp3`;
+function guides() { S.guides ||= { writes: 0, checks: 0, home_day: null }; return S.guides; }
+/** 歡呼語音和畫面對應：畫面文字＝語音內容。 */
+function cheerFor(attempt) {
+  const w = R.w, st = S.words[w.id];
+  if (attempt === 2) return { audio: 'cheer10', text: '繼續加油！' };
+  if (st.box >= 5) return { audio: 'cheer07', text: '這個詞收服了！' };
+  if (st.box === 4) return { audio: 'cheer05', text: '越來越熟了！' };
+  const opts = [{ audio: 'cheer02', text: '寫得真好！' }, { audio: 'cheer08', text: '漂亮！' }, { audio: 'cheer01', text: '好棒喔！' }, { audio: 'cheer03', text: '你做到了！' }];
+  return opts[(S.current?.seq || 0) % opts.length];
+}
+function boxState(id) { const w = S.words[id]; if (!w.seen || w.box === 0) return 'todo'; if (w.box >= 5) return 'gold'; if (w.box === 4) return 'known'; return 'prac'; }
+const STATE_LABEL = { todo: '待收服', prac: '練習中', known: '記得了', gold: '已收服' };
+// 阿噗的成長：第 1 階寶寶、第 2–3 階長大、第 4–5 階戴星星和圍巾
+const PET_IMG = ['img/pet_stage1.jpg', 'img/pet_stage2.jpg', 'img/pet_stage2.jpg', 'img/pet_stage3.jpg', 'img/pet_stage3.jpg'];
+function petImg() { return PET_IMG[Math.min(petStage(), PET_IMG.length - 1)]; }
+function petFace(size = 90) { return `<img class="petimg bounce" src="${petImg()}" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:20px;margin:8px" alt="">`; }
 function petStage() { const e = S.pet.energy; let st = 0; PET_STAGES.forEach((t, i) => { if (e >= t) st = i; }); return st; }
 function sparkles(n = 5) { let h = ''; for (let i = 0; i < n; i++) h += `<span class="spark" style="left:${8 + Math.random() * 84}%;top:${5 + Math.random() * 60}%;animation-delay:${(Math.random() * .5).toFixed(2)}s">${icon('sparkle')}</span>`; return h; }
 function download(name, text, type = 'application/json') {
@@ -48,8 +77,8 @@ function home() {
     <div style="position:relative"><img class="scene" src="img/hero_pet_scene.jpg" alt="${esc(S.profile.hero_name)}和${esc(S.profile.pet_name)}在寫字"></div>
     <div class="menu">
       <div class="greet">嗨，${esc(S.profile.hero_name)}！</div>
-      <div class="row"><span class="chip">${icon('star')} 已收服 ${gold} / ${W.length} 個詞</span>${doneToday ? `<span class="chip">${icon('check')} 今天完成了</span>` : ''}${examActive(S.settings, t) ? `<span class="chip">考前複習：小考 ${S.settings.exam_date.slice(5).replace('-', '/')}，兩種寫法都會練到</span>` : ''}</div>
-      <div class="card pet-card"><img class="petimg" src="img/pet_teal.jpg" alt="${esc(S.profile.pet_name)}"><div class="grow"><b style="font-size:22px">${esc(S.profile.pet_name)}</b> <span class="muted">第 ${st + 1} 階</span>
+      <div class="row"><span class="chip">${icon('star')} 已收服 ${gold} / ${W.length} 個詞${(() => { const k = ids.filter(i => boxState(i) === 'known').length; return k ? `　記得了 ${k} 個` : ''; })()}</span>${doneToday ? `<span class="chip">${icon('check')} 今天完成了</span>` : ''}${examActive(S.settings, t) ? `<span class="chip">考前複習：小考 ${S.settings.exam_date.slice(5).replace('-', '/')}，兩種寫法都會練到</span>` : ''}</div>
+      <div class="card pet-card"><img class="petimg" src="${petImg()}" alt="${esc(S.profile.pet_name)}"><div class="grow"><b style="font-size:22px">${esc(S.profile.pet_name)}</b> <span class="muted">第 ${st + 1} 階</span>
         <div class="energy" style="margin:8px 0"><i style="width:${nextT ? Math.min(100, (S.pet.energy - PET_STAGES[st]) / (nextT - PET_STAGES[st]) * 100) : 100}%"></i></div>
         <span class="muted" style="font-size:16px">${doneToday ? `${esc(S.profile.pet_name)}說：今天好棒！` : `${esc(S.profile.pet_name)}說：我們來練習圈詞吧！`}</span></div></div>
       ${cur ? `<button class="btn primary" data-act="resume">${icon('pencil')} 繼續剛剛的練習</button>` : (!S.hunt.done
@@ -64,23 +93,33 @@ function home() {
   </div>`;
   on('[data-act=resume]', () => nextItem());
   on('[data-act=hunt]', () => startHunt());
-  on('[data-act=daily]', () => startDaily());
+  on('[data-act=daily]', () => {
+    if (S.hunt.done) return startDaily();
+    const m = modal(`<div class="center"><h3>先把尋寶做完吧！</h3><p>${esc(S.profile.pet_name)}想先知道哪些詞你已經記得了，這樣每天的練習才會挑對詞。</p><div class="row center"><button class="btn" data-no>還是先練習</button><button class="btn primary" data-yes>去尋寶</button></div></div>`);
+    m.querySelector('[data-no]').onclick = () => { m.close(); startDaily(); };
+    m.querySelector('[data-yes]').onclick = () => { m.close(); startHunt(); };
+  });
   on('[data-act=box]', wordBox);
   on('[data-act=parent]', parentGate);
-  if (S.settings.auto_voice && !home._said) { home._said = true; }
+  if (S.settings.auto_voice && !home._said) {
+    home._said = true; const g = guides();
+    const returning = S.sessions.length > 0 && S.sessions.some(x => x.date < t);
+    play(ui(returning && g.home_day !== t ? 'welcome_back' : 'home_hello'));
+    g.home_day = t; store.save();
+  }
 }
 
 /* ---------- 詞語寶盒 ---------- */
 function wordBox() {
   app.innerHTML = `<div class="topbar"><button class="btn small" data-act="back">${icon('back')} 回首頁</button><h2 class="grow">詞語寶盒</h2></div>
-  <p class="muted" style="margin:0 0 10px">金色的是已經收服的詞。點一下可以看標準字、聽聲音。</p>
+  <p class="muted" style="margin:0 0 10px">金色的是已經收服的詞，藍色的是「記得了」。點一下可以看標準字、聽聲音。</p>
   <div class="grid">${W.map(w => { const st = boxState(w.id); return `<div class="card wcard ${st}" data-id="${w.id}"><span class="tag">${STATE_LABEL[st]}</span><div class="w">${esc(w.word)}</div><div class="z zy">${esc(w.zhuyin)}</div><div class="muted" style="font-size:14px">第 ${w.lesson} 課</div></div>`; }).join('')}</div>`;
   on('[data-act=back]', home);
   app.querySelectorAll('.wcard').forEach(c => c.onclick = () => wordDetail(c.dataset.id));
 }
 function wordDetail(id) {
   const w = byId[id];
-  const tips = w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`));
+  const tips = [...new Set(w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`)))];
   const m = modal(`<div class="center"><div class="big-word">${esc(w.word)}</div><div class="zhuyin-big zy" style="font-size:40px">${esc(w.zhuyin)}</div>
     ${tips.map(t => `<div class="tip">${esc(t)}</div>`).join('')}
     <div class="row center" style="margin-top:14px"><button class="btn teal" data-p>${icon('speaker')} 聽一聽</button><button class="btn" data-x>關起來</button></div></div>`);
@@ -103,14 +142,14 @@ function startHunt() {
     for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) o.push(a[i]); if (b[i]) o.push(b[i]); }
     S.hunt = { done: false, order: o, pos: 0 };
   }
-  const per = 11, ids = S.hunt.order.slice(S.hunt.pos, S.hunt.pos + per);
-  S.hunt.batch = ids.length; startSession('placement', ids.map(id => ({ id, study: false })));
-  play('audio/ui/hunt_intro.mp3');
+  const per = Math.ceil((S.hunt.order.length - S.hunt.pos) / 2) || 11, ids = S.hunt.order.slice(S.hunt.pos, S.hunt.pos + per);   // 剩下的平均分成兩次以內
+  S.hunt.batch = ids.length; pendingLead = ui('hunt_intro');
+  startSession('placement', ids.map(id => ({ id, study: false })));
 }
 function startDaily() {
   const t = today(), ids = W.map(w => w.id);
   const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
-  const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered });
+  const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered, allowUnseen: S.hunt.done });
   let items = [...pick.review.map(id => ({ id, study: false })), ...pick.learn.map(id => ({ id, study: !S.words[id].seen }))];
   let type = pick.exam ? 'exam' : 'weekday';
   if (!items.length) {                                               // 今天都做完了：再練幾個比較弱的詞（不改盒子）
@@ -136,7 +175,7 @@ function topbar() {
 function bindRest() { on('[data-act=rest]', () => { store.save(true); home(); }); }
 
 function studyCard() {
-  const w = R.w, tips = w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`));
+  const w = R.w, tips = [...new Set(w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`)))];
   app.innerHTML = `${topbar()}<div class="center card" style="flex:1"><div class="muted" style="font-size:22px">新的詞，先看一看、聽一聽</div>
     <div class="big-word pop" style="margin-top:8px">${esc(w.word)}</div><div class="zhuyin-big zy">${esc(w.zhuyin)}</div>
     ${tips.map(t => `<div class="tip">${esc(t)}</div>`).join('')}
@@ -163,8 +202,14 @@ function writeScreen() {
   on('[data-hint]', e => { R.hint = true; $('[data-zy]').classList.remove('hide'); });
   on('[data-peek]', () => { pad.setGhost(!pad.ghost); });
   on('[data-undo]', () => pad.undo()); on('[data-clear]', () => pad.clear());
-  on('[data-check]', checkPhase); on('[data-skip]', () => finalize({ skipped: true }));
-  if (S.settings.auto_voice && R.attempt === 1) play(w.audio);
+  on('[data-check]', checkPhase); on('[data-skip]', () => { R.skippedByUser = true; finalize({ skipped: true }); });
+  // 「聽詞寫」才自動播字音；「看注音寫」不自動播，只留「聽一聽」按鈕
+  const seq = [];
+  if (pendingLead) { seq.push(pendingLead); pendingLead = null; }
+  const g = guides();
+  if (S.settings.auto_voice && R.attempt === 1 && g.writes < 3) { seq.push(ui(mode === 'audio' ? 'listen_write' : 'see_write')); g.writes++; store.save(); }
+  if (S.settings.auto_voice && R.attempt === 1 && mode === 'audio') seq.push(w.audio);
+  if (seq.length) playSeq(seq);
 }
 
 function expectedList() { return R.w.chars.map(c => c.strokes); }
@@ -188,14 +233,14 @@ function checkPhase() {
     $('[data-ov]').innerHTML = ov ? `${icon('eye')} 只看我的字` : `${icon('eye')} 疊上標準字`;
   });
   pad.c.onclick = ev => { const r = pad.c.getBoundingClientRect(); const i = Math.max(0, Math.min(pad.n - 1, Math.floor((ev.clientX - r.left) / r.width * pad.n))); R.flagged.has(i) ? R.flagged.delete(i) : R.flagged.add(i); pad.setFlags(R.flagged); };
-  play('audio/ui/self_check.mp3');
+  { const g = guides(); if (g.checks < 1) { g.checks++; store.save(); playSeq([ui('check_hint'), ui('self_check')]); } else play(ui('self_check')); }
   on('[data-same]', () => {
     if (R.short.length && !R.overrideOk) {
-      pad.setFlags(new Set(R.short));
+      markShort();
       fb.innerHTML = `<div class="bubble" style="border-color:var(--coral)">橘色那一格，好像少了一筆。對照看看哪裡不一樣？</div>
        <div class="row center" style="margin-top:10px"><button class="btn primary" data-look>我再對照看看</button><button class="btn small ghost" data-ok>我看過了，真的一樣</button></div>`;
       play('audio/ui/stroke_hint.mp3');
-      on('[data-look]', () => { R.flagged = new Set(R.short); pad.setFlags(R.flagged); checkPhaseUI(); });
+      on('[data-look]', () => { R.flagged = new Set(R.short); markShort(); checkPhaseUI(); });
       on('[data-ok]', () => { R.overrideOk = true; if (needsZoom(w) && !R.zoomDone) { R.pendingOverride = true; zoomCheck(w); return; } finalize({ correct: true, countOverride: true }); });
       return;
     }
@@ -203,6 +248,12 @@ function checkPhase() {
     finalize({ correct: true });
   });
   on('[data-diff]', () => finalize({ correct: false }));
+}
+/* 只標真正少筆的格：粗橘框＋「這一格少了約 N 筆」 */
+function markShort() {
+  const exp = expectedList(), notes = {};
+  for (const i of R.short || []) notes[i] = `這一格少了約 ${exp[i] - R.counts[i]} 筆`;
+  pad.setFlags(new Set([...(R.short || []), ...R.flagged]), notes);
 }
 /* 有易錯點的詞：按「一模一樣」前，先放大標準字，逐字問「你的字這裡有這一點嗎？」 */
 function needsZoom(w) { return w.chars.some(c => c.tips && c.tips.length); }
@@ -285,18 +336,18 @@ function feedback({ correct, skipped, attempt, placement }) {
   const pa = app.querySelectorAll('.pad-actions'); pa.forEach(x => x.innerHTML = ''); app.querySelector('.prompt')?.classList.add('hide');
   const goNext = () => { S.current.idx++; store.save(); nextItem(); };
   if (correct) {
-    cheerAudio();
-    const lines = ['你寫出來了！', '寫得真好！', '漂亮！', '越來越熟了！'];
-    fb.innerHTML = `<div style="position:relative"><div class="cheer pop">${lines[Math.floor(Math.random() * lines.length)]}</div>${sparkles(6)}<img class="petimg bounce" src="img/pet_teal.jpg" style="width:90px;border-radius:20px;margin:8px" alt=""></div>${nextBtn}`;
+    const ch = cheerFor(attempt);
+    play(ui(ch.audio));
+    fb.innerHTML = `<div style="position:relative"><div class="cheer pop">${ch.text}</div>${sparkles(6)}${petFace(90)}</div>${nextBtn}`;
     on('[data-next]', goNext); return;
   }
   // 不正確：不用紅叉；顯示標準字＋易錯點
   const flaggedCells = R.w.chars.map((c, i) => ({ c, i })).filter(({ i }) => R.flagged.has(i) || R.short?.includes(i));
   const tips = flaggedCells.flatMap(({ c }) => c.tips.map(t => `「${c.ch}」${t.desc}`));
-  const allTips = tips.length ? tips : R.w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`));
+  const allTips = [...new Set(tips.length ? tips : R.w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`)))];
   const std = `<div style="font-size:34px"><span class="kai" style="font-size:64px">${esc(w.word)}</span>　<span class="zy zhuyin-big" style="font-size:34px">${esc(w.zhuyin)}</span></div>`;
   if (skipped || placement || attempt === 2) {
-    play(attempt === 2 ? 'audio/ui/retry2.mp3' : 'audio/ui/retry.mp3');
+    if (skipped && R.skippedByUser) playSeq([ui('skip_ok'), attempt === 2 ? ui('retry2') : ui('retry')]); else play(attempt === 2 ? 'audio/ui/retry2.mp3' : 'audio/ui/retry.mp3');
     const msg = placement ? `${esc(S.profile.pet_name)}把這個詞收進「待收服」，我們之後再一起練習。` : (attempt === 2 ? '看了又寫了一次，很棒！我們之後還會再見面。' : '沒關係，我們之後再練習。');
     fb.innerHTML = `<div class="bubble">${msg}</div>${std}${allTips.slice(0, 2).map(t => `<div class="tip">${esc(t)}</div>`).join('')}<div class="row center" style="margin-top:10px"><button class="btn teal" data-p>${icon('speaker')} 聽一聽</button>${nextBtn}</div>`;
     on('[data-p]', () => play(w.audio)); on('[data-next]', goNext); return;
@@ -339,7 +390,7 @@ function endSession() {
   app.innerHTML = `<div class="center card" style="margin:auto;position:relative;max-width:760px">${sparkles(8)}
     <img src="img/hero_happy.jpg" alt="" style="width:240px;border-radius:30px;border:3px solid var(--line)" class="pop">
     <h1 style="font-size:40px">${c.type === 'placement' ? '尋寶完成了！' : '今天的練習完成了！'}</h1>
-    ${c.type === 'placement' ? `<p style="font-size:24px">寶箱裡有 <b>${gold}</b> 個已收服的詞。<br>還有 <b>${todo}</b> 個變成小星星，等著我們一起收服。</p>` : `<p style="font-size:24px">今天寫對了 <b>${good}</b> 個詞，${esc(S.profile.pet_name)}得到了能量。</p>`}
+    ${c.type === 'placement' ? `<p style="font-size:24px">這次尋寶寫對了 <b>${good}</b> 個詞。<br>寶箱裡現在有 <b>${gold}</b> 個已收服的詞。</p>` : `<p style="font-size:24px">今天寫對了 <b>${good}</b> 個詞，${esc(S.profile.pet_name)}得到了能量。</p>`}
     ${c.type === 'placement' && !S.hunt.done ? `<p class="muted">還有 ${S.hunt.order.length - S.hunt.pos} 個詞沒有尋寶，下次再繼續。</p>` : ''}
     <div class="row center"><button class="btn primary" data-rep>${icon('book')} 把今天的紀錄給爸爸媽媽看</button><button class="btn" data-home>${icon('home')} 回首頁</button></div></div>`;
   on('[data-rep]', () => reportView(sid, home)); on('[data-home]', home);
@@ -354,9 +405,9 @@ function reportView(sid, back) {
   on('[data-back]', back);
   on('[data-copy]', async () => { try { await navigator.clipboard.writeText(txt); toast('已複製'); } catch (e) { const rg = document.createRange(); rg.selectNodeContents($('#rt')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); toast('請按「拷貝」'); } });
   const n = sid.split('-').pop();
-  on('[data-txt]', () => download(`guoyu_report_${day}_session${n}.txt`, txt, 'text/plain'));
-  on('[data-json]', () => download(`guoyu_report_${day}_session${n}.json`, JSON.stringify(r, null, 2)));
-  on('[data-share]', () => share(`guoyu_report_${day}_session${n}.json`, JSON.stringify(r, null, 2), 'application/json'));
+  on('[data-txt]', () => download(`guoyu_report_${day}_session${n > 1 ? n : ''}.txt`, txt, 'text/plain'));
+  on('[data-json]', () => download(`guoyu_report_${day}_session${n > 1 ? n : ''}.json`, JSON.stringify(r, null, 2)));
+  on('[data-share]', () => share(`guoyu_report_${day}_session${n > 1 ? n : ''}.json`, JSON.stringify(r, null, 2), 'application/json'));
 }
 function weekReportView(back) {
   const r = makeWeekReport(S, today(), W), txt = makeText(r), day = ymdCompact(r.week.end);
@@ -411,7 +462,7 @@ async function parentHome() {
      <div class="row"><button class="btn small primary" data-savecfg>儲存設定</button><button class="btn small ghost" data-setpin>更換 PIN</button></div></div>
    <div class="card" style="margin-top:12px"><h3>關於</h3><p class="muted" style="font-size:16px">版本 ${VERSION}。沒有廣告、沒有追蹤、不收集孩子的姓名、照片或聲音；進度只存在這台裝置，只有你按「匯出」才會產生檔案。<br>
      注音、詞語：教育部《國語辭典簡編本》。字形：數位發展部「全字庫 CNS11643」正楷體（政府資料開放授權條款／OFL-1.1）。筆畫數：全字庫。語音：預先產生的 zh-TW 神經網路語音（Microsoft 曉臻）。插圖：AI 生成的原創角色。</p>
-     <div class="row"><button class="btn small ghost" data-reset>清除全部進度</button></div></div>`;
+     <div class="row" style="margin-top:8px"><button class="btn small" data-restore>還原上一次的備份</button><button class="btn small ghost" data-reset>清除全部進度</button></div></div>`;
   on('[data-back]', home);
   app.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => reportView(b.dataset.rep, parentHome));
   on('[data-week]', () => weekReportView(parentHome));
@@ -424,24 +475,62 @@ async function parentHome() {
   $('[data-import]').onchange = ev => importFile(ev.target.files[0]);
   on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); S.settings.exam_date = $('[data-exam]').value || null; S.settings.exam_from = $('[data-examfrom]').value || null; S.settings.exam_mode = $('[data-examon]').checked; S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
   on('[data-setpin]', () => { S.settings.pin_hash = null; store.save(true); parentGate(); });
+  on('[data-restore]', () => restoreFlow(parentHome));
   on('[data-reset]', () => { const m = modal(`<div class="center"><h3>清除全部進度？</h3><p>會先把目前資料放進一份「還原備份」，但建議先匯出。</p><div class="row center"><button class="btn" data-no>不要</button><button class="btn primary" data-yes>清除</button></div></div>`); m.querySelector('[data-no]').onclick = () => m.close(); m.querySelector('[data-yes]').onclick = async () => { m.close(); S = await store.resetAll(W); home(); }; });
+}
+/** 匯入前檢查備份內容，避免壞資料讓程式開不起來。回傳錯誤說明，沒問題回傳 null。 */
+function validateImport(st) {
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  for (const [id, w] of Object.entries(st.words)) {
+    if (!isObj(w)) return `詞語紀錄 ${id} 的格式不對`;
+    if (w.box != null && (!Number.isInteger(w.box) || w.box < 0 || w.box > 5)) return `詞語紀錄 ${id} 的盒子資料不對`;
+  }
+  for (const k of ['sessions', 'event_log']) if (st[k] != null && !Array.isArray(st[k])) return `${k} 的格式不對`;
+  if (Array.isArray(st.event_log) && st.event_log.some(e => !isObj(e))) return '作答紀錄裡有壞掉的資料';
+  if (Array.isArray(st.sessions) && st.sessions.some(e => !isObj(e))) return '練習紀錄裡有壞掉的資料';
+  for (const k of ['settings', 'profile', 'pet', 'streak', 'chars', 'char_index', 'counters']) if (st[k] != null && !isObj(st[k])) return `${k} 的格式不對`;
+  if (st.hunt != null && !isObj(st.hunt)) return '尋寶紀錄的格式不對';
+  if (st.current != null && (!isObj(st.current) || !Array.isArray(st.current.queue))) return '進行中的練習資料不對';
+  return null;
+}
+async function restoreFlow(after) {
+  const b = await store.getBackup();
+  if (!b) { toast('沒有可以還原的備份'); return; }
+  const m = modal(`<div class="center"><h3>還原上一次的備份？</h3><p>備份時間：${esc((b.at || '').slice(0, 16).replace('T', ' '))}<br>會回到匯入或清除之前的進度。</p><div class="row center"><button class="btn" data-no>取消</button><button class="btn primary" data-yes>還原</button></div></div>`);
+  m.querySelector('[data-no]').onclick = () => m.close();
+  m.querySelector('[data-yes]').onclick = async () => { m.close(); const r = await store.restoreBackup(W); if (r) { S = r; toast('已還原'); } after(); };
 }
 async function importFile(f) {
   if (!f) return;
   try {
     const j = JSON.parse(await f.text());
-    if (j.app !== 'guoyu-juanci' || !j.state?.words) throw new Error('不是這個程式的備份檔');
+    if (!j || typeof j !== 'object' || j.app !== 'guoyu-juanci' || !store.rawIsValid(j.state)) throw new Error('不是這個程式的備份檔');
+    const problem = validateImport(j.state); if (problem) throw new Error(problem);
     const st = j.state, m = modal(`<div class="center"><h3>要匯入這份進度嗎？</h3><table class="t" style="max-width:420px;margin:auto"><tr><td>檔案日期</td><td>${esc((j.exported_at || '?').slice(0, 16).replace('T', ' '))}</td></tr><tr><td>詞數（已練習）</td><td>${Object.values(st.words).filter(w => w.seen).length}</td></tr><tr><td>紀錄筆數</td><td>${(st.event_log || []).length}</td></tr></table>
       <p class="muted">匯入前會先把目前的資料另存一份還原備份。</p><div class="row center"><button class="btn" data-no>取消</button><button class="btn primary" data-yes>匯入</button></div></div>`);
     m.querySelector('[data-no]').onclick = () => m.close();
     m.querySelector('[data-yes]').onclick = async () => { m.close(); S = await store.replaceState(st, W); toast('匯入完成'); home(); };
-  } catch (e) { toast('讀不懂這個檔案：' + e.message); }
+  } catch (e) { toast('這個檔案不能匯入：' + (e instanceof SyntaxError ? '不是正確的 JSON 檔' : e.message) + '。目前的進度沒有改變。'); }
+}
+
+/* ---------- 開機失敗：資料壞掉時給還原／重設 ---------- */
+async function recoveryScreen(err) {
+  console.warn('load failed', err);
+  const b = await store.getBackup().catch(() => null);
+  app.innerHTML = `<div class="center card" style="margin:auto;max-width:640px"><h2>進度資料讀取時出了問題</h2>
+    <p>可以還原上一次的備份，或重新開始。已經匯出過的備份檔也可以之後從家長區匯入。</p>
+    <div class="row center">${b ? `<button class="btn primary" data-rb>還原上一次的備份（${esc((b.at || '').slice(0, 16).replace('T', ' '))}）</button>` : ''}<button class="btn" data-rs>重新開始（清除這台裝置上的進度）</button></div></div>`;
+  on('[data-rb]', async () => { S = await store.restoreBackup(W); if (!S) S = await store.resetAll(W); home(); });
+  on('[data-rs]', async () => {
+    try { localStorage.removeItem('guoyu_state_v1'); } catch (e) { /* ignore */ }
+    S = store.freshState(W); await store.save(true); home();
+  });
 }
 
 /* ---------- 啟動 ---------- */
 async function boot() {
   const data = await (await fetch('data/words.json')).json(); W = data.words; byId = Object.fromEntries(W.map(w => [w.id, w]));
-  S = await store.load(W);
+  try { S = await store.load(W); } catch (e) { return recoveryScreen(e); }
   try { await document.fonts.load('40px TWKai', W.map(w => w.word).join('')); } catch (e) { /* 字型載入失敗時退回系統楷體 */ }
   if (S.settings.reduce_motion) document.body.classList.add('reduce');
   window.__app = { get state() { return S; }, get pad() { return pad; }, get R() { return R; }, words: W, home, startHunt, startDaily, store, setNow: ms => { window.__fakeNow = ms; } };   // 測試用

@@ -74,7 +74,7 @@ export function examPlan(today, settings) {
   const from = settings.exam_weak_from || addDays0(examDate, -2);   // 12/13
   return { active: examActive(settings, today), guaranteeDay: today === before, weakFrom: today >= from && today <= examDate };
 }
-export function planSession(wordIds, states, today, settings, { answeredToday = new Set() } = {}) {
+export function planSession(wordIds, states, today, settings, { answeredToday = new Set(), allowUnseen = true } = {}) {
   const ep = examPlan(today, settings);
   const exam = ep.active;
   const total = ep.guaranteeDay ? 15 : (exam ? 12 : (settings.daily_total || 10));
@@ -84,7 +84,7 @@ export function planSession(wordIds, states, today, settings, { answeredToday = 
   const byWeak = (a, b) => (isWeak(st(b)) - isWeak(st(a))) || (st(a).box - st(b).box) || String(st(a).next_due).localeCompare(String(st(b).next_due)) || a.localeCompare(b);
   const due = wordIds.filter(id => isDue(st(id), today) && avail(id));
   const retry = wordIds.filter(id => st(id).seen && st(id).box === 0 && avail(id));     // 待收服（尋寶沒過）：要再練，不算新詞
-  const fresh = wordIds.filter(id => !st(id).seen && avail(id));                        // 從沒出現過的新詞
+  const fresh = allowUnseen ? wordIds.filter(id => !st(id).seen && avail(id)) : [];   // 尋寶還沒做完時，不從未測過的詞抽新詞                        // 從沒出現過的新詞
   let review = [], newPick = [], backlog = 0;
   if (!exam) {
     due.sort((a, b) => st(a).next_due.localeCompare(st(b).next_due) || a.localeCompare(b));
