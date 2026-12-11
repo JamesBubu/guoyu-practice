@@ -1,0 +1,60 @@
+// 本機儲存：IndexedDB（失敗時退回 localStorage）。進度只存在這台裝置，不會上傳。
+import { newWordState } from './leitner.js';
+import { isoTaipei } from './util.js';
+const DB = 'guoyu-practice', ST = 'kv', LS = 'guoyu_state_v1';
+export const SCHEMA = '1.0';
+let state = null, saveTimer = null;
+
+function idb() {
+  return new Promise((res, rej) => {
+    if (!('indexedDB' in window)) return rej(new Error('no idb'));
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(ST);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbGet(k) { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction(ST).objectStore(ST).get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function idbSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(ST, 'readwrite'); t.objectStore(ST).put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+
+export function freshState(words) {
+  return {
+    schema_version: SCHEMA, app: 'guoyu-juanci',
+    profile: { child_nickname: '', hero_name: '小蕓', pet_name: '阿噗', created_at: isoTaipei() },
+    settings: { auto_voice: true, exam_date: '2026-12-15', exam_mode: true, pin_hash: null, pin_salt: null, reduce_motion: false, daily_total: 10, new_per_day: 3 },
+    words: Object.fromEntries(words.map(w => [w.id, newWordState()])),
+    pet: { energy: 0 }, streak: { current: 0, best: 0, last_date: null },
+    hunt: { done: false, order: null, pos: 0, session_id: null },
+    sessions: [], current: null, event_log: [], last_export: null, counters: {},
+  };
+}
+function migrate(s, words) {          // 新增詞時補齊
+  for (const w of words) if (!s.words[w.id]) s.words[w.id] = newWordState();
+  s.settings = Object.assign({ auto_voice: true, exam_date: '2026-12-15', exam_mode: true, daily_total: 10, new_per_day: 3 }, s.settings || {});
+  s.counters ||= {}; s.sessions ||= []; s.event_log ||= [];
+  return s;
+}
+export async function load(words) {
+  let s = null;
+  try { s = await idbGet('state'); } catch (e) { /* 退回 localStorage */ }
+  if (!s) { try { s = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { s = null; } }
+  state = s ? migrate(s, words) : freshState(words);
+  return state;
+}
+export function get() { return state; }
+export function save(now = false) {
+  clearTimeout(saveTimer);
+  const doit = async () => {
+    try { await idbSet('state', state); }
+    catch (e) { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e2) { console.warn('save failed', e2); } }
+  };
+  if (now) return doit();
+  saveTimer = setTimeout(doit, 250);
+}
+export async function backupBeforeReplace() { try { await idbSet('state_backup', { at: isoTaipei(), state }); } catch (e) { /* ignore */ } }
+export async function replaceState(s, words) { await backupBeforeReplace(); state = migrate(s, words); await save(true); return state; }
+export async function resetAll(words) { await backupBeforeReplace(); state = freshState(words); await save(true); return state; }
+export async function requestPersist() {
+  try { if (navigator.storage?.persist) return await navigator.storage.persist(); } catch (e) { /* ignore */ }
+  return false;
+}
+export async function persisted() { try { return await navigator.storage?.persisted?.(); } catch (e) { return false; } }
