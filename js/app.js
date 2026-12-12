@@ -7,28 +7,52 @@ import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.1.2';
+const VERSION = '0.2.0-dev';
 const PET_STAGES = [0, 15, 40, 80, 140];
 
 /* ---------- 小工具 ---------- */
 const $ = s => app.querySelector(s);
 function on(sel, fn) { const e = typeof sel === 'string' ? $(sel) : sel; if (e) e.onclick = fn; return e; }
 let aud = null, seqGen = 0;
-function play(path, keepSeq = false) { if (!keepSeq) seqGen++; try { if (aud) aud.pause(); aud = new Audio(path); const p = aud.play(); if (p && p.catch) p.catch(() => { }); return aud; } catch (e) { return null; } }
-/** 依序播放：前一段播完才播下一段（避免旁白蓋掉題目語音）。任何一次 play() 都會中斷排隊。 */
+function audioClip(path) {
+  const clip = new Audio();
+  clip.crossOrigin = 'anonymous';
+  clip.src = path;
+  return clip;
+}
+function play(path) {
+  stopAudio();
+  try {
+    aud = audioClip(path);
+    aud.play().catch(() => {});
+    return aud;
+  } catch { return null; }
+}
+/** 任何新操作都能取消舊的語音序列；播不了的旁白不會卡住後面的題目。 */
 function playSeq(paths) {
-  paths = paths.filter(Boolean); if (!paths.length) return;
-  const gen = ++seqGen;
-  if (aud && !aud.paused && !aud.ended && /\/audio\/ui\//.test(aud.src)) {   // 上一段介面語音還沒播完：等它播完
-    const prev = aud; prev.addEventListener('ended', () => { if (aud === prev && gen === seqGen) { seqGen--; playSeq(paths); } }, { once: true }); return;
-  }
-  let k = 0;
+  const gen = ++seqGen, queue = paths.filter(Boolean);
   const step = () => {
-    const a = play(paths[k], true); if (!a) return;
-    const mine = a;
-    a.addEventListener('ended', () => { k++; if (aud === mine && gen === seqGen && k < paths.length) { seqGen--; step(); } }, { once: true });
+    if (seqGen !== gen || !queue.length) return;
+    if (aud) aud.pause();
+    let clip;
+    try { clip = audioClip(queue.shift()); } catch { return step(); }
+    aud = clip;
+    let finished = false;
+    const advance = () => {
+      if (finished) return;
+      finished = true;
+      if (aud === clip && seqGen === gen) step();
+    };
+    clip.addEventListener('ended', advance, {once: true});
+    clip.addEventListener('error', advance, {once: true});
+    clip.play().catch(advance);
   };
-  step();
+  if (aud && !aud.paused && !aud.ended && /\/audio\/ui\//.test(aud.src)) {
+    const prev = aud;
+    const after = () => { if (seqGen === gen && aud === prev) step(); };
+    prev.addEventListener('ended', after, {once: true});
+    prev.addEventListener('error', after, {once: true});
+  } else step();
 }
 const ui = n => `audio/ui/${n}.mp3`;
 function guides() { S.guides ||= { writes: 0, checks: 0, home_day: null }; return S.guides; }
@@ -68,7 +92,7 @@ function home() {
   const ids = W.map(w => w.id), bc = boxCounts(ids, S.words), t = today();
   const gold = ids.filter(i => boxState(i) === 'gold').length;
   const st = petStage(), nextT = PET_STAGES[st + 1];
-  const doneToday = S.sessions.some(s => s.date === t && s.session_type !== 'placement' && s.ended_at);
+  const doneToday = requiredDone(t);
   const cur = S.current;
   const huntLeft = S.hunt.done ? 0 : (S.hunt.order ? S.hunt.order.length - S.hunt.pos : W.length);
   const sunday = weekdayZh(t) === '日' && (!S.last_export || S.last_export.slice(0, 10) < t);
@@ -113,9 +137,10 @@ function home() {
 
 /* ---------- 詞語寶盒 ---------- */
 function wordBox() {
+  stopAudio();
   app.innerHTML = `<div class="topbar"><button class="btn small" data-act="back">${icon('back')} 回首頁</button><h2 class="grow">詞語寶盒</h2></div>
   <p class="muted" style="margin:0 0 10px">金色的是已經收服的詞，藍色的是「記得了」。點一下可以看標準字、聽聲音。</p>
-  <div class="grid">${W.map(w => { const st = boxState(w.id); return `<div class="card wcard ${st}" data-id="${w.id}"><span class="tag">${STATE_LABEL[st]}</span><div class="w">${esc(w.word)}</div><div class="z zy">${esc(w.zhuyin)}</div><div class="muted" style="font-size:14px">第 ${w.lesson} 課</div></div>`; }).join('')}</div>`;
+  <div class="grid">${W.map(w => { const st = boxState(w.id); return `<button type="button" class="card wcard ${st}" data-id="${w.id}"><span class="tag">${STATE_LABEL[st]}</span><div class="w">${esc(w.word)}</div><div class="z zy">${esc(w.zhuyin)}</div><div class="muted" style="font-size:14px">第 ${w.lesson} 課</div></button>`; }).join('')}</div>`;
   on('[data-act=back]', home);
   app.querySelectorAll('.wcard').forEach(c => c.onclick = () => wordDetail(c.dataset.id));
 }
@@ -148,13 +173,14 @@ function startHunt() {
   S.hunt.batch = ids.length; pendingLead = ui('hunt_intro');
   startSession('placement', ids.map(id => ({ id, study: false })));
 }
+function requiredDone(t) { return S.sessions.some(s => s.date === t && ['exam', 'weekday'].includes(s.session_type) && s.ended_at); }
 function startDaily() {
   const t = today(), ids = W.map(w => w.id);
   const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
   const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered, allowUnseen: S.hunt.done, fixedRequired: fixedFor(t) });
   let items = [...pick.review.map(id => ({ id, study: false })), ...pick.learn.map(id => ({ id, study: !S.words[id].seen }))];
   let type = pick.exam ? 'exam' : 'weekday';
-  if (!items.length) {                                               // 今天都做完了：再練幾個比較弱的詞（不改盒子）
+  if (requiredDone(t) || !items.length) {                            // 每個學習日只做一回必做；加練不改盒子
     const weak = ids.filter(id => S.words[id].seen && S.words[id].box <= 3).sort((a, b) => S.words[a].box - S.words[b].box).slice(0, 5);
     items = weak.map(id => ({ id, study: false })); type = 'extra';
     if (!items.length) items = shuffle(ids).slice(0, 5).map(id => ({ id, study: false }));
@@ -169,14 +195,27 @@ function nextItem() {
   const c = S.current; if (!c) return home();
   if (c.idx >= c.queue.length) return endSession();
   const it = c.queue[c.idx];
-  R = { item: it, w: byId[it.id], attempt: 1, t0: nowMs(), hint: false, phase: 'write', flagged: new Set(), done: false };
-  if (it.study) studyCard(); else writeScreen();
+  const saved = c.resume?.idx === c.idx ? c.resume : null;
+  const old = !saved && S.event_log.findLast(e => e.session_id === c.session_id && e.word_id === it.id);
+  const finished = saved?.feedback || (old ? {correct: old.result === 'correct', skipped: old.result === 'skipped', attempt: old.attempt, placement: c.type === 'placement'} : null);
+  R = { item: it, w: byId[it.id], attempt: saved?.attempt || finished?.attempt || 1, t0: nowMs(), hint: !!saved?.hint, phase: 'write', flagged: new Set(), done: false, studied: !!saved?.studied };
+  if (finished) {
+    R.done = true;
+    app.innerHTML = `${topbar()}<div class="feedback" id="fb"></div>`;
+    bindRest(); feedback(finished, {silent: true});
+  } else if (it.study && !R.studied) studyCard(); else writeScreen(saved?.ink);
 }
 function topbar() {
   const c = S.current, n = c.queue.length;
   return `<div class="topbar"><button class="btn small ghost" data-act="rest">${icon('home')} 先休息</button><div class="progress"><i style="width:${(c.idx) / n * 100}%"></i></div><b style="font-size:22px">${Math.min(c.idx + 1, n)} / ${n}</b></div>`;
 }
-function bindRest() { on('[data-act=rest]', () => { store.save(true); home(); }); }
+function stopAudio() { seqGen++; if (aud) aud.pause(); pendingLead = null; }
+function bindRest() { on('[data-act=rest]', () => { stopAudio(); store.save(true); home(); }); }
+function rememberAnswer(ink, feedback = null) {
+  const c = S.current;
+  c.resume = {idx: c.idx, attempt: R.attempt, hint: R.hint, studied: R.studied, ink, feedback};
+  store.save(!!feedback);
+}
 
 function studyCard() {
   const w = R.w, tips = [...new Set(w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`)))];
@@ -184,36 +223,39 @@ function studyCard() {
     <div class="big-word pop" style="margin-top:8px">${esc(w.word)}</div><div class="zhuyin-big zy">${esc(w.zhuyin)}</div>
     ${tips.map(t => `<div class="tip">${esc(t)}</div>`).join('')}
     <div class="row center" style="margin-top:16px"><button class="btn teal" data-p>${icon('speaker')} 聽一聽</button><button class="btn primary" data-go>我看好了，換我寫 ${icon('next')}</button></div></div>`;
-  bindRest(); on('[data-p]', () => play(w.audio)); on('[data-go]', () => { R.t0 = nowMs(); R.studied = true; writeScreen(); });
+  bindRest(); on('[data-p]', () => play(w.audio)); on('[data-go]', () => { R.t0 = nowMs(); R.studied = true; rememberAnswer(null); writeScreen(); });
   if (S.settings.auto_voice) play(w.audio);
 }
 
-function cellSize(n) { const aw = Math.min(app.clientWidth - 40, 1060), ah = window.innerHeight - 470; return Math.max(110, Math.min(260, Math.floor(aw / n), Math.max(150, ah))); }
-function writeScreen() {
+function cellSize(n) { const aw = Math.min(app.clientWidth - 40, 1060), ah = window.innerHeight - 470; return Math.max(54, Math.min(260, Math.floor(aw / n), Math.max(150, ah))); }
+function writeScreen(ink = null) {
   const w = R.w, chars = w.chars.map(c => c.ch), mode = R.item.mode, a2 = R.attempt === 2;
   R.phase = 'write'; R.flagged = new Set();
   const promptHtml = mode === 'audio'
-    ? `<div class="say muted">聽一聽，把整個詞寫在格子裡</div><button class="btn teal" data-p>${icon('speaker')} 再聽一次</button> <button class="btn small ghost" data-hint>${icon('eye')} 也看注音</button><div class="zhuyin-big zy hide" data-zy>${esc(w.zhuyin)}</div>`
+    ? `<div class="say muted">聽一聽，把整個詞寫在格子裡</div><button class="btn teal" data-p>${icon('speaker')} 再聽一次</button> <button class="btn small ghost" data-hint>${icon('eye')} 也看注音</button><div class="zhuyin-big zy ${R.hint ? '' : 'hide'}" data-zy>${esc(w.zhuyin)}</div>`
     : `<div class="say muted">看著注音，把整個詞寫在格子裡</div><div class="zhuyin-big zy">${esc(w.zhuyin)}</div><button class="btn small teal" data-p>${icon('speaker')} 聽一聽</button>`;
   app.innerHTML = `${topbar()}<div class="prompt">${promptHtml}${a2 ? `<div class="bubble" style="margin-top:6px">再試一次！看清楚剛剛的標準字，再寫一次。 <button class="btn small ghost" data-peek>${icon('eye')} 偷看一下</button></div>` : ''}</div>
-    <div class="padwrap"><canvas id="pad"></canvas></div>
+    <div class="padwrap"><canvas id="pad" aria-label="圈詞手寫田字格"></canvas></div>
     <div class="pad-actions"><button class="btn" data-undo>${icon('undo')} 上一筆</button><button class="btn" data-clear>${icon('eraser')} 全部擦掉</button><button class="btn primary" data-check disabled>${icon('check')} 對答案</button></div>
     <div class="pad-actions"><button class="btn small ghost" data-skip>${icon('skip')} 先跳過</button></div>
     <div class="feedback" id="fb"></div>`;
   bindRest();
-  pad = new Pad($('#pad'), { chars, cell: cellSize(chars.length), onChange: p => { $('[data-check]').disabled = p.strokes.length === 0; } });
+  pad = new Pad($('#pad'), { chars, cell: cellSize(chars.length), onChange: p => { $('[data-check]').disabled = p.strokes.length === 0; rememberAnswer(p.snapshot()); } });
+  if (ink) pad.restore(ink);
+  $('[data-check]').disabled = pad.strokes.length === 0;
   on('[data-p]', () => play(w.audio));
-  on('[data-hint]', e => { R.hint = true; $('[data-zy]').classList.remove('hide'); });
+  on('[data-hint]', e => { R.hint = true; $('[data-zy]').classList.remove('hide'); rememberAnswer(pad.snapshot()); });
   on('[data-peek]', () => { pad.setGhost(!pad.ghost); });
   on('[data-undo]', () => pad.undo()); on('[data-clear]', () => pad.clear());
   on('[data-check]', checkPhase); on('[data-skip]', () => { R.skippedByUser = true; finalize({ skipped: true }); });
   // 「聽詞寫」才自動播字音；「看注音寫」不自動播，只留「聽一聽」按鈕
   const seq = [];
-  if (pendingLead) { seq.push(pendingLead); pendingLead = null; }
+  if (pendingLead && S.settings.auto_voice) seq.push(pendingLead);
+  pendingLead = null;
   const g = guides();
   if (S.settings.auto_voice && R.attempt === 1 && g.writes < 3) { seq.push(ui(mode === 'audio' ? 'listen_write' : 'see_write')); g.writes++; store.save(); }
   if (S.settings.auto_voice && R.attempt === 1 && mode === 'audio') seq.push(w.audio);
-  if (seq.length) playSeq(seq);
+  if (seq.length) playSeq(seq); else if (aud && !aud.paused) stopAudio();
 }
 
 function expectedList() { return R.w.chars.map(c => c.strokes); }
@@ -222,6 +264,12 @@ function checkPhase() {
   const w = R.w, counts = pad.countsPerCell(), exp = expectedList();
   R.counts = counts; R.short = counts.map((n, i) => exp[i] != null && n < exp[i] ? i : -1).filter(i => i >= 0);
   const fb = $('#fb');
+  if (counts.some(n => n === 0)) {
+    R.phase = 'write'; pad.enabled = true; pad.setOverlay(false); app.querySelector('.prompt')?.classList.remove('hide');
+    pad.setFlags(new Set(counts.flatMap((n,i)=>n===0?[i]:[])));
+    fb.innerHTML = '<div class="bubble" role="status">還有空白的格子，先把整個詞寫完；想不起來也可以先跳過。</div>';
+    return;
+  }
   $('.pad-actions').innerHTML = `<button class="btn" data-ov>${icon('eye')} 只看我的字</button><button class="btn" data-side>${icon('book')} 並排對照</button>`; $('.pad-actions').nextElementSibling.innerHTML = '';
   if (!$('#side')) $('.padwrap').insertAdjacentHTML('afterend', '<div id="side" class="side hide"></div>');
   fb.innerHTML = `<div class="bubble">藍綠色是標準字。你寫的，跟標準字一樣嗎？<br><span class="muted" style="font-size:18px">哪一格不一樣，可以點一下那一格。</span></div>
@@ -237,13 +285,13 @@ function checkPhase() {
     $('[data-ov]').innerHTML = ov ? `${icon('eye')} 只看我的字` : `${icon('eye')} 疊上標準字`;
   });
   pad.c.onclick = ev => { const r = pad.c.getBoundingClientRect(); const i = Math.max(0, Math.min(pad.n - 1, Math.floor((ev.clientX - r.left) / r.width * pad.n))); R.flagged.has(i) ? R.flagged.delete(i) : R.flagged.add(i); pad.setFlags(R.flagged); };
-  { const g = guides(); if (g.checks < 1) { g.checks++; store.save(); playSeq([ui('check_hint'), ui('self_check')]); } else play(ui('self_check')); }
+  if (S.settings.auto_voice) { const g = guides(); if (g.checks < 1) { g.checks++; store.save(); playSeq([ui('check_hint'), ui('self_check')]); } else play(ui('self_check')); }
   on('[data-same]', () => {
     if (R.short.length && !R.overrideOk) {
       markShort();
       fb.innerHTML = `<div class="bubble" style="border-color:var(--coral)">橘色那一格，好像少了一筆。對照看看哪裡不一樣？</div>
        <div class="row center" style="margin-top:10px"><button class="btn primary" data-look>我再對照看看</button><button class="btn small ghost" data-ok>我看過了，真的一樣</button></div>`;
-      play('audio/ui/stroke_hint.mp3');
+      if (S.settings.auto_voice) play(ui('stroke_hint'));
       on('[data-look]', () => { R.flagged = new Set(R.short); markShort(); checkPhaseUI(); });
       on('[data-ok]', () => { R.overrideOk = true; if (needsZoom(w) && !R.zoomDone) { R.pendingOverride = true; zoomCheck(w); return; } finalize({ correct: true, countOverride: true }); });
       return;
@@ -269,19 +317,19 @@ function zoomCheck(w, k = 0) {
   const q = dot ? '你的字這裡有這一點嗎？' : '你的字這裡，和標準字一樣嗎？';
   const fb = $('#fb');
   // 從孩子的畫布裁出這一格，放大並排
-  const src = pad.c, cs = pad.cell, dpr = pad.dpr;
+
   fb.innerHTML = `<div class="bubble" style="border-color:var(--coral)"><b>放大看看「${esc(ch.ch)}」</b><br>${esc(tip.desc)}</div>
     <div class="zoom-row"><div class="zoom-box"><div class="muted">標準字</div><canvas data-zc width="300" height="300"></canvas></div>
     <div class="zoom-box"><div class="muted">你寫的</div><canvas data-zu width="300" height="300"></canvas></div></div>
     <div class="bubble" style="font-size:26px;font-weight:700">${q}</div>
     <div class="row center"><button class="btn primary" data-zy>${dot ? '有' : '一樣'}</button><button class="btn" data-zn>${dot ? '沒有' : '不一樣'}</button></div>`;
   const zc = fb.querySelector('[data-zc]'), zu = fb.querySelector('[data-zu]');
-  for (const cv of [zc, zu]) { cv.style.width = '200px'; cv.style.height = '200px'; }
+
   { const ctx = zc.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.fillStyle = '#2f858a'; ctx.font = `250px ${KAI}`; ctx.textAlign = 'center'; ctx.fillText(ch.ch, 150, 150 + 90); }
-  { const ctx = zu.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.drawImage(src, i * cs * dpr, 0, cs * dpr, cs * dpr, 0, 0, 300, 300); }
+  pad.drawInkCell(zu, i);
   fb.scrollIntoView({ block: 'nearest' });
   on('[data-zy]', () => zoomCheck(w, k + 1));
-  on('[data-zn]', () => { R.flagged.add(i); R.zoomMissed = true; finalize({ correct: false }); });
+  on('[data-zn]', () => { R.flagged.add(i); R.zoomMissed = tip; finalize({ correct: false }); });
 }
 function checkPhaseUI() {      // 再對照一次：回到比對畫面（保留標記）
   const fb = $('#fb');
@@ -295,10 +343,8 @@ function errorInfo(skipped) {
   if (skipped) return { error_type: '想不起來', error_detail: { component: null, stroke_index: null, expected_strokes: exp.reduce((a, b) => a + (b || 0), 0), written_strokes: 0, self_check: '跳過', cells } };
   const shortCells = cells.filter(c => c.short);
   let type = '字形不同（自評）', comp = null;
-  if (shortCells.length) {
-    type = '漏筆';
-    for (const sc of shortCells) { const ch = w.chars.find(c => c.ch === sc.char); const dot = ch?.tips.find(t => t.type === '漏點'); if (dot) { type = '漏點'; comp = dot.target; break; } }
-  } else if (cells.some(c => c.flag)) { const ch = w.chars[cells.findIndex(c => c.flag)]; const t = ch?.tips[0]; if (t) { type = t.type === '漏點' ? '漏點' : t.type; comp = t.target; } }
+  if (R.zoomMissed) { type = R.zoomMissed.type + '（自評）'; comp = R.zoomMissed.target; }
+  else if (shortCells.length) type = '估計筆畫數較少（自評）';
   return { error_type: type, error_detail: { component: comp, stroke_index: null, expected_strokes: exp.reduce((a, b) => a + (b || 0), 0), written_strokes: counts.reduce((a, b) => a + b, 0), self_check: '不一樣', cells } };
 }
 
@@ -310,10 +356,14 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
   if (!correct) e = errorInfo(skipped);
   else e = { error_type: null, error_detail: R.counts ? { component: null, stroke_index: null, expected_strokes: expectedList().reduce((a, b) => a + (b || 0), 0), written_strokes: R.counts.reduce((a, b) => a + b, 0), self_check: '一樣', count_override: countOverride || undefined, cells: w.chars.map((ch, i) => ({ char: ch.ch, expected_strokes: expectedList()[i], written_strokes: R.counts[i], flag: false })) } : null };
   if (attempt === 1) {
-    if ((c.type === 'extra' || c.type === 'bonus') && st.last_answered === d) { /* 加練、加碼不動盒子 */ }
-    else { const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: S.settings.exam_mode ? S.settings.exam_date : null }); box_before = r.box_before; box_after = r.box_after; }
-    if (!correct) { st.errors.push(e.error_type); }
-    st.last_wrong = !correct;
+    const practiceOnly = c.type === 'extra' || (c.type === 'bonus' && st.last_answered === d);
+    if (practiceOnly) { st.hw_total++; if (correct) st.hw_correct++; }
+    else {
+      const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: S.settings.exam_mode ? S.settings.exam_date : null });
+      box_before = r.box_before; box_after = r.box_after;
+      if (r.counted) st.last_wrong = !correct;
+    }
+    if (!correct) st.errors.push(e.error_type);
   }
   const seq = ++c.seq, mode = R.item.mode;
   S.event_log.push({
@@ -329,19 +379,22 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
     recordChars(w, correct, skipped ? '想不起來' : (e.error_type || '字形不同（自評）'), wrongCells, mode, c.session_id, attempt);
   }
   if (correct) S.pet.energy += attempt === 1 ? 2 : 1;
-  c.active_ms += nowMs() - R.t0; store.save();
-  feedback({ correct, skipped, attempt, placement });
+  c.active_ms += Math.max(0, nowMs() - R.t0);
+  const result = {correct, skipped, attempt, placement};
+  pad && (pad.enabled = false); rememberAnswer(null, result);
+  feedback(result);
 }
 
-function feedback({ correct, skipped, attempt, placement }) {
+function feedback({ correct, skipped, attempt, placement }, {silent = false} = {}) {
+  const voiced = S.settings.auto_voice && !silent;
   const w = R.w;
   const nextBtn = `<button class="btn primary" data-next>${icon('next')} 下一個</button>`;
   const fb = $('#fb') || (() => { app.insertAdjacentHTML('beforeend', '<div class="feedback" id="fb"></div>'); return $('#fb'); })();
   const pa = app.querySelectorAll('.pad-actions'); pa.forEach(x => x.innerHTML = ''); app.querySelector('.prompt')?.classList.add('hide');
-  const goNext = () => { S.current.idx++; store.save(); nextItem(); };
+  const goNext = () => { S.current.idx++; delete S.current.resume; store.save(true); nextItem(); };
   if (correct) {
     const ch = cheerFor(attempt);
-    play(ui(ch.audio));
+    if (voiced) play(ui(ch.audio));
     fb.innerHTML = `<div style="position:relative"><div class="cheer pop">${ch.text}</div>${sparkles(6)}${petFace(90)}</div>${nextBtn}`;
     on('[data-next]', goNext); return;
   }
@@ -351,16 +404,16 @@ function feedback({ correct, skipped, attempt, placement }) {
   const allTips = [...new Set(tips.length ? tips : R.w.chars.flatMap(c => c.tips.map(t => `「${c.ch}」${t.desc}`)))];
   const std = `<div style="font-size:34px"><span class="kai" style="font-size:64px">${esc(w.word)}</span>　<span class="zy zhuyin-big" style="font-size:34px">${esc(w.zhuyin)}</span></div>`;
   if (skipped || placement || attempt === 2) {
-    if (skipped && R.skippedByUser) playSeq([ui('skip_ok'), attempt === 2 ? ui('retry2') : ui('retry')]); else play(attempt === 2 ? 'audio/ui/retry2.mp3' : 'audio/ui/retry.mp3');
+    if (voiced) { if (skipped && R.skippedByUser) playSeq([ui('skip_ok'), ui(attempt === 2 ? 'retry2' : 'retry')]); else play(ui(attempt === 2 ? 'retry2' : 'retry')); }
     const msg = placement ? `${esc(S.profile.pet_name)}把這個詞收進「待收服」，我們之後再一起練習。` : (attempt === 2 ? '看了又寫了一次，很棒！我們之後還會再見面。' : '沒關係，我們之後再練習。');
     fb.innerHTML = `<div class="bubble">${msg}</div>${std}${allTips.slice(0, 2).map(t => `<div class="tip">${esc(t)}</div>`).join('')}<div class="row center" style="margin-top:10px"><button class="btn teal" data-p>${icon('speaker')} 聽一聽</button>${nextBtn}</div>`;
     on('[data-p]', () => play(w.audio)); on('[data-next]', goNext); return;
   }
-  play('audio/ui/retry.mp3');
+  if (voiced) play(ui('retry'));
   fb.innerHTML = `<div class="bubble">差一點點，我們再看一次。</div>${std}${allTips.slice(0, 2).map(t => `<div class="tip">${esc(t)}</div>`).join('')}
     <div class="row center" style="margin-top:10px"><button class="btn teal" data-p>${icon('speaker')} 聽一聽</button><button class="btn primary" data-again>${icon('pencil')} 再寫一次</button></div>`;
   on('[data-p]', () => play(w.audio));
-  on('[data-again]', () => { R = { ...R, attempt: 2, t0: nowMs(), phase: 'write', done: false, flagged: new Set(), counts: null, short: null, overrideOk: false }; writeScreen(); });
+  on('[data-again]', () => { R = { ...R, attempt: 2, t0: nowMs(), phase: 'write', done: false, flagged: new Set(), counts: null, short: null, overrideOk: false, zoomDone: false, pendingOverride: false, zoomMissed: null }; rememberAnswer(null); writeScreen(); });
 }
 
 /** 以「字」為單位的錯誤索引（家長查詢用）。和詞的盒子分開；生字模式的紀錄之後放在 S.chars。 */
@@ -391,7 +444,7 @@ function endSession() {
   const items = S.event_log.filter(e => e.session_id === sid && e.attempt === 1);
   const good = items.filter(i => i.result === 'correct').length;
   const gold = W.filter(w => boxState(w.id) === 'gold').length, todo = W.filter(w => boxState(w.id) === 'todo').length;
-  play(c.type === 'placement' ? 'audio/ui/hunt_done.mp3' : 'audio/ui/session_done.mp3');
+  if (S.settings.auto_voice) play(ui(c.type === 'placement' ? 'hunt_done' : 'session_done'));
   app.innerHTML = `<div class="center card" style="margin:auto;position:relative;max-width:760px">${sparkles(8)}
     <img src="img/hero_happy.jpg" alt="" style="width:240px;border-radius:30px;border:3px solid var(--line)" class="pop">
     <h1 style="font-size:40px">${c.type === 'placement' ? '尋寶完成了！' : '今天的練習完成了！'}</h1>
@@ -483,9 +536,9 @@ async function parentHome() {
      <label class="f">主角名字（只存在這台裝置）<input type="text" data-hero value="${esc(S.profile.hero_name)}" maxlength="8"></label>
      <label class="f">寵物名字<input type="text" data-pet value="${esc(S.profile.pet_name)}" maxlength="8"></label>
      <label class="f">報告上的稱呼（可留白，建議不要寫真實姓名）<input type="text" data-nick value="${esc(S.profile.child_nickname)}" maxlength="10"></label>
-     <label class="f">小考日期<input type="date" data-exam value="${S.settings.exam_date || ''}"></label>
-     <label class="f">考前複習開始日<input type="date" data-examfrom value="${S.settings.exam_from || ''}"></label>
-     <label class="f"><span><input type="checkbox" data-examon ${S.settings.exam_mode ? 'checked' : ''}> 考前模式：小考前一天一定再複習一次</span></label>
+     <label class="f">小考日期<input type="date" data-exam value="${esc(S.settings.exam_date || '')}"></label>
+     <label class="f">考前複習開始日<input type="date" data-examfrom value="${esc(S.settings.exam_from || '')}"></label>
+     <label class="f"><span><input type="checkbox" data-examon ${S.settings.exam_mode ? 'checked' : ''}> 考前模式：優先複習弱詞，必做題數有上限</span></label>
      <label class="f"><span><input type="checkbox" data-auto ${S.settings.auto_voice ? 'checked' : ''}> 進入畫面自動播放語音</span></label>
      <div class="row"><button class="btn small primary" data-savecfg>儲存設定</button><button class="btn small ghost" data-setpin>更換 PIN</button></div></div>
    <div class="card" style="margin-top:12px"><h3>關於</h3><p class="muted" style="font-size:16px">版本 ${VERSION}。沒有廣告、沒有追蹤、不收集孩子的姓名、照片或聲音；進度只存在這台裝置，只有你按「匯出」才會產生檔案。<br>
@@ -495,13 +548,19 @@ async function parentHome() {
   app.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => reportView(b.dataset.rep, parentHome));
   on('[data-week]', () => weekReportView(parentHome));
   on('[data-chars]', () => charIndexView(parentHome));
-  const exportText = () => JSON.stringify({ export_version: 1, app: 'guoyu-juanci', exported_at: isoTaipei(), state: S }, null, 1);
+  // 匯出保留答題與續練位置，但不包含孩子尚未送出的手寫筆跡。
+  const exportText = () => {
+    const current = S.current?.resume ? {...S.current, resume: {...S.current.resume, ink:null}} : S.current;
+    return JSON.stringify({ export_version: 1, app: 'guoyu-juanci', exported_at: isoTaipei(), state: {...S,current} }, null, 1);
+  };
   const fname = () => `guoyu_progress_${ymdCompact(today())}.json`;
   on('[data-export]', () => { download(fname(), exportText()); S.last_export = isoTaipei(); store.save(true); setTimeout(parentHome, 300); });
   on('[data-share]', async () => { if (await share(fname(), exportText(), 'application/json')) { S.last_export = isoTaipei(); store.save(true); } else toast('這台裝置不支援分享，請改按「匯出進度」'); });
   on('[data-persist]', async () => { toast((await store.requestPersist()) ? '已要求持久儲存' : '瀏覽器沒有答應（加到主畫面後通常比較不會被清除）'); });
   $('[data-import]').onchange = ev => importFile(ev.target.files[0]);
-  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); S.settings.exam_date = $('[data-exam]').value || null; S.settings.exam_from = $('[data-examfrom]').value || null; S.settings.exam_mode = $('[data-examon]').checked; S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
+  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); const cfg = {exam_date: $('[data-exam]').value || null, exam_from: $('[data-examfrom]').value || null, exam_mode: $('[data-examon]').checked};
+    if (Object.keys(cfg).some(k => S.settings[k] !== cfg[k])) delete S.exam_required;
+    Object.assign(S.settings,cfg); S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
   on('[data-setpin]', () => { S.settings.pin_hash = null; store.save(true); parentGate(); });
   on('[data-restore]', () => restoreFlow(parentHome));
   on('[data-reset]', () => { const m = modal(`<div class="center"><h3>清除全部進度？</h3><p>會先把目前資料放進一份「還原備份」，但建議先匯出。</p><div class="row center"><button class="btn" data-no>不要</button><button class="btn primary" data-yes>清除</button></div></div>`); m.querySelector('[data-no]').onclick = () => m.close(); m.querySelector('[data-yes]').onclick = async () => { m.close(); S = await store.resetAll(W); home(); }; });
@@ -518,7 +577,12 @@ function validateImport(st) {
   if (Array.isArray(st.sessions) && st.sessions.some(e => !isObj(e))) return '練習紀錄裡有壞掉的資料';
   for (const k of ['settings', 'profile', 'pet', 'streak', 'chars', 'char_index', 'counters']) if (st[k] != null && !isObj(st[k])) return `${k} 的格式不對`;
   if (st.hunt != null && !isObj(st.hunt)) return '尋寶紀錄的格式不對';
-  if (st.current != null && (!isObj(st.current) || !Array.isArray(st.current.queue))) return '進行中的練習資料不對';
+  if (st.current != null) {
+    const c = st.current;
+    if (!isObj(c) || !Array.isArray(c.queue) || !Number.isInteger(c.idx) || c.idx < 0 || c.idx > c.queue.length
+        || c.queue.some(q => !isObj(q) || !byId[q.id] || !['audio','zhuyin'].includes(q.mode))
+        || !st.sessions?.some(x => x.session_id === c.session_id)) return '進行中的練習資料不對';
+  }
   return null;
 }
 async function restoreFlow(after) {
@@ -534,7 +598,7 @@ async function importFile(f) {
     const j = JSON.parse(await f.text());
     if (!j || typeof j !== 'object' || j.app !== 'guoyu-juanci' || !store.rawIsValid(j.state)) throw new Error('不是這個程式的備份檔');
     const problem = validateImport(j.state); if (problem) throw new Error(problem);
-    const st = j.state, m = modal(`<div class="center"><h3>要匯入這份進度嗎？</h3><table class="t" style="max-width:420px;margin:auto"><tr><td>檔案日期</td><td>${esc((j.exported_at || '?').slice(0, 16).replace('T', ' '))}</td></tr><tr><td>詞數（已練習）</td><td>${Object.values(st.words).filter(w => w.seen).length}</td></tr><tr><td>紀錄筆數</td><td>${(st.event_log || []).length}</td></tr></table>
+    const st = j.state, m = modal(`<div class="center"><h3>要匯入這份進度嗎？</h3><table class="t" style="max-width:420px;margin:auto"><tr><td>檔案日期</td><td>${esc((typeof j.exported_at === 'string' ? j.exported_at : '?').slice(0, 16).replace('T', ' '))}</td></tr><tr><td>詞數（已練習）</td><td>${Object.values(st.words).filter(w => w.seen).length}</td></tr><tr><td>紀錄筆數</td><td>${(st.event_log || []).length}</td></tr></table>
       <p class="muted">匯入前會先把目前的資料另存一份還原備份。</p><div class="row center"><button class="btn" data-no>取消</button><button class="btn primary" data-yes>匯入</button></div></div>`);
     m.querySelector('[data-no]').onclick = () => m.close();
     m.querySelector('[data-yes]').onclick = async () => { m.close(); S = await store.replaceState(st, W); toast('匯入完成'); home(); };
@@ -557,7 +621,16 @@ async function recoveryScreen(err) {
 
 /* ---------- 啟動 ---------- */
 async function boot() {
-  const data = await (await fetch('data/words.json')).json(); W = data.words; byId = Object.fromEntries(W.map(w => [w.id, w]));
+  let data;
+  try {
+    const response = await fetch('data/words.json');
+    if (!response.ok) throw Error('題庫未載入');
+    data = await response.json();
+  } catch {
+    app.innerHTML = '<div class="center card" style="margin:auto"><h2>暫時讀不到題庫</h2><p>第一次開啟需要網路。連上網路後再試，既有進度不會被清除。</p><button class="btn primary" data-reload>重新載入</button></div>';
+    on('[data-reload]', () => location.reload()); return;
+  }
+  W = data.words; byId = Object.fromEntries(W.map(w => [w.id, w]));
   try { S = await store.load(W); } catch (e) { return recoveryScreen(e); }
   try { await document.fonts.load('40px TWKai', W.map(w => w.word).join('')); } catch (e) { /* 字型載入失敗時退回系統楷體 */ }
   if (S.settings.reduce_motion) document.body.classList.add('reduce');

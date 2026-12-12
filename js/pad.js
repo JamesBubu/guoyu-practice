@@ -19,6 +19,7 @@ export class Pad {
     c.addEventListener('pointermove', e => this._move(e));
     c.addEventListener('pointerup', e => this._up(e));
     c.addEventListener('pointercancel', e => this._cancel(e));
+    c.addEventListener('lostpointercapture', e => this._cancel(e));
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('gesturestart', e => e.preventDefault());
     this.render();
@@ -60,9 +61,7 @@ export class Pad {
     if (e.pointerId !== this.activeId) return;
     e.preventDefault();
     if (this.cur) {
-      const pts = this.cur.pts;
-      const bb = bbox(pts);
-      if (pts.length >= 2 || true) this.strokes.push(this.cur);
+      this.strokes.push(this.cur); // 單點也可能是合法筆畫
       this.cur = null; this.activeId = null; this.lastStrokeCount = this.strokes.length;
       this.onChange(this);
     }
@@ -73,19 +72,43 @@ export class Pad {
     if (pen) { const p = ((a.p || 0) + (b.p || 0)) / 2; return base * (0.55 + (p > 0 ? p : 0.5) * 1.1); }
     return base * 1.15;
   }
-  _seg(s, i) {                                                    // 增量畫線
-    const ctx = this.ctx, pts = s.pts;
+  _seg(s, i, ctx = this.ctx) {                                                    // 增量畫線
+    const pts = s.pts;
     if (pts.length === 1) { ctx.fillStyle = INK; ctx.globalAlpha = this.inkAlpha; ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, this._width(pts[0], pts[0], s.pen) / 2 + 0.6, 0, 7); ctx.fill(); ctx.globalAlpha = 1; return; }
     const a = pts[i], b = pts[i + 1]; if (!a || !b) return;
-    this._line(a, b, s.pen);
+    this._line(a, b, s.pen, ctx);
   }
-  _line(a, b, pen) {
-    const ctx = this.ctx; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  _line(a, b, pen, ctx = this.ctx) { ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const w = this._width(a, b, pen);
     ctx.globalAlpha = 0.28 * this.inkAlpha; ctx.strokeStyle = INK; ctx.lineWidth = w * 1.5;     // 鉛筆邊緣
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     ctx.globalAlpha = 0.9 * this.inkAlpha; ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  snapshot() {
+    const norm = v => Math.round(v / this.cell * 4096) / 4096;
+    return this.strokes.map(s => ({ pen: s.pen, pts: s.pts.map(({x,y,p}) => [norm(x), norm(y), p]) }));
+  }
+  restore(ink) {
+    if (!Array.isArray(ink)) return;
+    this.strokes = ink.slice(0, 200).flatMap(s => {
+      if (!Array.isArray(s?.pts) || !s.pts.length) return [];
+      const pts = s.pts.slice(0, 8000).filter(a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) && Math.abs(a[0]) <= 20 && Math.abs(a[1]) <= 20)
+        .map(([x,y,p])=>({x:x*this.cell,y:y*this.cell,p:Math.max(0,Math.min(1,p))}));
+      return pts.length ? [{pen:!!s.pen,pts}] : [];
+    });
+    this.render();
+  }
+  drawInkCell(target, index) {
+    const ctx = target.getContext('2d');
+    ctx.fillStyle = '#fffdf6'; ctx.fillRect(0,0,target.width,target.height);
+    ctx.save(); ctx.scale(target.width / this.cell, target.height / this.cell);
+    ctx.translate(-index * this.cell, 0);
+    for (const s of this.strokes) {
+      if (s.pts.length === 1) this._seg(s, 0, ctx);
+      else for(let i=0; i+1<s.pts.length; i++) this._seg(s, i, ctx);
+    }
+    ctx.restore();
   }
   clear() { this.strokes = []; this.cur = null; this.activeId = null; this.render(); this.onChange(this); }
   undo() { this.strokes.pop(); this.render(); this.onChange(this); }

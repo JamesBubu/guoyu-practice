@@ -90,3 +90,15 @@ label.f { display:flex; flex-direction:column; gap:6px; font-weight:600; margin:
 .zoom-row { display:flex; gap:24px; justify-content:center; margin:10px 0; }
 .zoom-box { text-align:center; font-size:18px; }
 .zoom-box canvas { border:3px solid var(--coral); border-radius:14px; background:#fffdf6; }
+
+/* Keep both glyphs readable on phone without disabling system zoom. */
+.wcard { font:inherit; color:inherit; min-width:0; }
+.wcard:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid var(--teal-d); outline-offset:3px; }
+.zoom-row { gap:clamp(8px,3vw,24px); }
+.zoom-box { flex:0 1 200px; min-width:0; }
+.zoom-box canvas { width:100%; height:auto; aspect-ratio:1; }
+.side-cell { width:clamp(52px,22vw,120px); height:clamp(52px,22vw,120px); line-height:1.18; font-size:clamp(37px,17vw,96px); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:0.001ms!important; transition-duration:0.001ms!important; scroll-behavior:auto!important; } }
+
+.padwrap { max-width:100%; }
+.padwrap canvas { max-width:100%; height:auto!important; }
