@@ -30,3 +30,8 @@ node --test tests/browser.test.mjs
 下一輪優先觀察孩子是否能自己完成「聽或看提示 → 寫 → 自己對答案 → 修正」，尤其是手機／iPad 轉向時、以及認字但容易漏筆的詞；再決定是否需要加更多提示，不急著加入 OCR 或帳號。
 
 授權與出處見 [NOTICE.md](NOTICE.md)。
+
+
+## 美術規格
+
+角色、色票、插畫與操作畫面的分工，見 [ART_DIRECTION.md](ART_DIRECTION.md)。

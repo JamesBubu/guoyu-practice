@@ -3,6 +3,7 @@ import { newWordState } from './leitner.js';
 import { isoTaipei } from './util.js';
 const DB = 'guoyu-practice', ST = 'kv', LS = 'guoyu_state_v1';
 export const SCHEMA = '1.1';
+export const DEFAULT_PET_NAME = '阿嘟';
 let state = null, saveTimer = null;
 
 function idb() {
@@ -19,7 +20,7 @@ async function idbSet(k, v) { const db = await idb(); return new Promise((res, r
 export function freshState(words) {
   return {
     schema_version: SCHEMA, app: 'guoyu-juanci',
-    profile: { child_nickname: '', hero_name: '小蕓', pet_name: '阿噗', created_at: isoTaipei() },
+    profile: { child_nickname: '', hero_name: '小蕓', pet_name: DEFAULT_PET_NAME, pet_name_revision: 1, created_at: isoTaipei() },
     settings: { auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', pin_hash: null, pin_salt: null, reduce_motion: false, daily_total: 10, new_per_day: 3 },
     words: Object.fromEntries(words.map(w => [w.id, newWordState()])),   // 圈詞模式：以「詞」為單位
     chars: {},                                                          // 生字模式（之後）：以「字」為單位，和 words 分開記錄
@@ -33,7 +34,12 @@ function migrate(s, words) {          // 新增詞時補齊
   for (const w of words) if (!s.words[w.id]) s.words[w.id] = newWordState();
   s.settings = Object.assign({ auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', daily_total: 10, new_per_day: 3 }, s.settings || {});
   s.counters ||= {}; s.sessions ||= []; s.event_log ||= [];
-  s.hunt ||= { done: false, order: null, pos: 0, session_id: null }; s.pet ||= { energy: 0 }; s.streak ||= { current: 0, best: 0, last_date: null }; s.profile ||= { child_nickname: '', hero_name: '小蕓', pet_name: '阿噗', created_at: isoTaipei() };
+  s.hunt ||= { done: false, order: null, pos: 0, session_id: null }; s.pet ||= { energy: 0 }; s.streak ||= { current: 0, best: 0, last_date: null }; s.profile ||= { child_nickname: '', hero_name: '小蕓', pet_name: DEFAULT_PET_NAME, pet_name_revision: 1, created_at: isoTaipei() };
+  // Rename the previous built-in default once, preserving other custom nicknames and learning data.
+  if (!s.profile.pet_name_revision) {
+    if (!s.profile.pet_name || s.profile.pet_name === '阿噗') s.profile.pet_name = DEFAULT_PET_NAME;
+    s.profile.pet_name_revision = 1;
+  }
   s.chars ||= {}; s.char_index ||= {}; s.schema_version = SCHEMA;
   return s;
 }

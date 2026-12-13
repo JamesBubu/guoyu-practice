@@ -112,3 +112,27 @@ test('zoomed handwriting contains the child’s ink, not the answer overlay',asy
  assert.ok(stats.ink>0);assert.equal(stats.teal,0);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 });
+
+test('pet rename upgrades the old default without replacing custom names or progress',async t=>{
+ const {page}=await app(t);
+ await page.evaluate(async()=>{
+  const {save}=await import('./js/store.js');
+  const s=window.__app.state;
+  s.profile.pet_name='阿噗';
+  delete s.profile.pet_name_revision;
+  s.pet.energy=41;
+  await save(true);
+ });
+ await page.reload();
+ await page.locator('.greet').waitFor();
+ assert.deepEqual(await page.evaluate(()=>[window.__app.state.profile.pet_name,window.__app.state.pet.energy]),['阿嘟',41]);
+ await page.evaluate(async()=>{
+  const {save}=await import('./js/store.js');
+  window.__app.state.profile.pet_name='小星星';
+  delete window.__app.state.profile.pet_name_revision;
+  await save(true);
+ });
+ await page.reload();
+ await page.locator('.greet').waitFor();
+ assert.deepEqual(await page.evaluate(()=>[window.__app.state.profile.pet_name,window.__app.state.pet.energy]),['小星星',41]);
+});

@@ -7,7 +7,7 @@ import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.2.0-dev';
+const VERSION = '0.2.1-dev';
 const PET_STAGES = [0, 15, 40, 80, 140];
 
 /* ---------- 小工具 ---------- */
@@ -67,7 +67,7 @@ function cheerFor(attempt) {
 }
 function boxState(id) { const w = S.words[id]; if (!w.seen || w.box === 0) return 'todo'; if (w.box >= 5) return 'gold'; if (w.box === 4) return 'known'; return 'prac'; }
 const STATE_LABEL = { todo: '待收服', prac: '練習中', known: '記得了', gold: '已收服' };
-// 阿噗的成長：第 1 階寶寶、第 2–3 階長大、第 4–5 階戴星星和圍巾
+// 阿嘟的成長：第 1 階寶寶、第 2–3 階長大、第 4–5 階戴星星和圍巾
 const PET_IMG = ['img/pet_stage1.jpg', 'img/pet_stage2.jpg', 'img/pet_stage2.jpg', 'img/pet_stage3.jpg', 'img/pet_stage3.jpg'];
 function petImg() { return PET_IMG[Math.min(petStage(), PET_IMG.length - 1)]; }
 function petFace(size = 90) { return `<img class="petimg bounce" src="${petImg()}" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:20px;margin:8px" alt="">`; }
@@ -439,7 +439,7 @@ function endSession() {
   if (c.type !== 'extra' && c.type !== 'bonus') {
     if (S.streak.last_date !== d) { S.streak.current = S.streak.last_date === addDays(d, -1) ? S.streak.current + 1 : 1; S.streak.best = Math.max(S.streak.best, S.streak.current); S.streak.last_date = d; }
   }
-  S.pet.energy += 3; if (c.type === 'bonus') S.pet.energy += 3;   // 加碼挑戰：阿噗多得能量
+  S.pet.energy += 3; if (c.type === 'bonus') S.pet.energy += 3;   // 加碼挑戰：阿嘟多得能量
   const sid = c.session_id; S.current = null; store.save(true);
   const items = S.event_log.filter(e => e.session_id === sid && e.attempt === 1);
   const good = items.filter(i => i.result === 'correct').length;
@@ -558,7 +558,7 @@ async function parentHome() {
   on('[data-share]', async () => { if (await share(fname(), exportText(), 'application/json')) { S.last_export = isoTaipei(); store.save(true); } else toast('這台裝置不支援分享，請改按「匯出進度」'); });
   on('[data-persist]', async () => { toast((await store.requestPersist()) ? '已要求持久儲存' : '瀏覽器沒有答應（加到主畫面後通常比較不會被清除）'); });
   $('[data-import]').onchange = ev => importFile(ev.target.files[0]);
-  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); const cfg = {exam_date: $('[data-exam]').value || null, exam_from: $('[data-examfrom]').value || null, exam_mode: $('[data-examon]').checked};
+  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || store.DEFAULT_PET_NAME; S.profile.child_nickname = $('[data-nick]').value.trim(); const cfg = {exam_date: $('[data-exam]').value || null, exam_from: $('[data-examfrom]').value || null, exam_mode: $('[data-examon]').checked};
     if (Object.keys(cfg).some(k => S.settings[k] !== cfg[k])) delete S.exam_required;
     Object.assign(S.settings,cfg); S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
   on('[data-setpin]', () => { S.settings.pin_hash = null; store.save(true); parentGate(); });
