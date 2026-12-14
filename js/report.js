@@ -2,7 +2,7 @@
 import { isoTaipei, weekdayZh, hhmm, addDays } from './util.js';
 import { boxCounts } from './leitner.js';
 
-const SESSION_LABEL = { weekday: '平日任務', placement: '尋寶測驗', extra: '加練', bonus: '加碼挑戰', weekend: '週末小考', exam: '考前複習' };
+const SESSION_LABEL = { weekday: '平日任務', placement: '尋寶測驗', extra: '加練', solo: '自己練', bonus: '加碼挑戰', weekend: '週末小考', exam: '考前複習' };
 const MODE_LABEL = { audio: '聽詞寫', zhuyin: '看注音寫' };
 const ACT_LABEL = { juanci_write: '聽詞寫整個詞', write_from_zhuyin: '看注音寫整個詞', placement: '尋寶（聽詞寫）', placement_zhuyin: '尋寶（看注音寫）' };
 

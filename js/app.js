@@ -7,7 +7,7 @@ import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.2.1-dev';
+const VERSION = '0.2.2-dev';
 const PET_STAGES = [0, 15, 40, 80, 140];
 
 /* ---------- 小工具 ---------- */
@@ -108,6 +108,7 @@ function home() {
       ${cur ? `<button class="btn primary" data-act="resume">${icon('pencil')} 繼續剛剛的練習</button>` : (!S.hunt.done
         ? `<button class="btn primary" data-act="hunt">${icon('chest')} ${S.hunt.pos > 0 ? '繼續尋寶' : '先來尋寶！'}</button><button class="btn" data-act="daily">${icon('pencil')} 直接練習幾個詞</button>`
         : `<button class="btn primary" data-act="daily">${icon('pencil')} ${doneToday ? '再練習一下' : '開始今天的練習'}</button>`)}
+      ${!cur ? `<button class="btn teal" data-act="solo">${icon('pencil')} 自己練（5 個詞）</button>` : ''}
       ${!cur && bonusLeft().length ? `<button class="btn teal" data-act="bonus">${icon('chest')} 加碼挑戰（還有 ${bonusLeft().length} 個詞）</button>` : ''}
       <div class="row"><button class="btn small" data-act="box">${icon('book')} 詞語寶盒</button>
         ${S.hunt.done ? `<button class="btn small" data-act="hunt">${icon('chest')} 再尋寶一次</button>` : ''}
@@ -125,6 +126,7 @@ function home() {
     m.querySelector('[data-yes]').onclick = () => { m.close(); startHunt(); };
   });
   on('[data-act=box]', wordBox);
+  on('[data-act=solo]', soloIntro);
   on('[data-act=bonus]', startBonus);
   on('[data-act=parent]', parentGate);
   if (S.settings.auto_voice && !home._said) {
@@ -162,6 +164,25 @@ function startSession(type, items) {
   S.sessions.push({ session_id: sid, date: d, session_type: type, started_at: isoTaipei(), ended_at: null, duration_sec: null, planned: items.length });
   S.current = { session_id: sid, type, queue: items.map((it, i) => ({ ...it, mode: modes[i] })), idx: 0, seq: 0, started_ms: nowMs(), active_ms: 0 };
   store.save(); store.requestPersist(); nextItem();
+}
+function soloIntro() {
+  stopAudio();
+  app.innerHTML = `<div class="topbar"><button class="btn small ghost" data-back>${icon('home')} 回首頁</button></div>
+    <div class="center card" style="max-width:640px;margin:auto">
+      <h1>自己練</h1><p class="say">聽詞或看注音，在格子裡寫。寫完，按「對答案」。</p>
+      <p>一次 5 個詞，不卡時間。想不起來可以先跳過。這一輪不改動每日練習的安排。</p>
+      <div class="row center"><button class="btn teal" data-guide>${icon('speaker')} 聽怎麼做</button><button class="btn primary" data-start>開始練</button></div>
+    </div>`;
+  on('[data-back]', () => { stopAudio(); home(); });
+  on('[data-guide]', () => { stopAudio(); playSeq([ui('listen_write'), ui('see_write'), ui('self_check')]); });
+  on('[data-start]', () => {
+    stopAudio();
+    if (S.current) return nextItem();
+    const weak = shuffle(W.filter(w => S.words[w.id].last_wrong || (S.words[w.id].seen && S.words[w.id].box <= 2)));
+    const picked = new Set(weak.map(w => w.id));
+    const rest = shuffle(W.filter(w => !picked.has(w.id)));
+    startSession('solo', [...weak, ...rest].slice(0, 5).map(w => ({id:w.id, study:false})));
+  });
 }
 function startHunt() {
   if (!S.hunt.order || S.hunt.done) {                                 // 第 9、10 課交錯排列
@@ -210,7 +231,7 @@ function topbar() {
   return `<div class="topbar"><button class="btn small ghost" data-act="rest">${icon('home')} 先休息</button><div class="progress"><i style="width:${(c.idx) / n * 100}%"></i></div><b style="font-size:22px">${Math.min(c.idx + 1, n)} / ${n}</b></div>`;
 }
 function stopAudio() { seqGen++; if (aud) aud.pause(); pendingLead = null; }
-function bindRest() { on('[data-act=rest]', () => { stopAudio(); store.save(true); home(); }); }
+function bindRest() { on('[data-act=rest]', async e => { e.currentTarget.disabled = true; stopAudio(); await store.save(true); home(); }); }
 function rememberAnswer(ink, feedback = null) {
   const c = S.current;
   c.resume = {idx: c.idx, attempt: R.attempt, hint: R.hint, studied: R.studied, ink, feedback};
@@ -231,10 +252,11 @@ function cellSize(n) { const aw = Math.min(app.clientWidth - 40, 1060), ah = win
 function writeScreen(ink = null) {
   const w = R.w, chars = w.chars.map(c => c.ch), mode = R.item.mode, a2 = R.attempt === 2;
   R.phase = 'write'; R.flagged = new Set();
+  const solo = S.current.type === 'solo';
   const promptHtml = mode === 'audio'
     ? `<div class="say muted">聽一聽，把整個詞寫在格子裡</div><button class="btn teal" data-p>${icon('speaker')} 再聽一次</button> <button class="btn small ghost" data-hint>${icon('eye')} 也看注音</button><div class="zhuyin-big zy ${R.hint ? '' : 'hide'}" data-zy>${esc(w.zhuyin)}</div>`
     : `<div class="say muted">看著注音，把整個詞寫在格子裡</div><div class="zhuyin-big zy">${esc(w.zhuyin)}</div><button class="btn small teal" data-p>${icon('speaker')} 聽一聽</button>`;
-  app.innerHTML = `${topbar()}<div class="prompt">${promptHtml}${a2 ? `<div class="bubble" style="margin-top:6px">再試一次！看清楚剛剛的標準字，再寫一次。 <button class="btn small ghost" data-peek>${icon('eye')} 偷看一下</button></div>` : ''}</div>
+  app.innerHTML = `${topbar()}<div class="prompt">${promptHtml}${solo ? ` <button class="btn small ghost" data-guide>${icon('speaker')} 聽指示</button>` : ''}${a2 ? `<div class="bubble" style="margin-top:6px">再試一次！看清楚剛剛的標準字，再寫一次。 <button class="btn small ghost" data-peek>${icon('eye')} 偷看一下</button></div>` : ''}</div>
     <div class="padwrap"><canvas id="pad" aria-label="圈詞手寫田字格"></canvas></div>
     <div class="pad-actions"><button class="btn" data-undo>${icon('undo')} 上一筆</button><button class="btn" data-clear>${icon('eraser')} 全部擦掉</button><button class="btn primary" data-check disabled>${icon('check')} 對答案</button></div>
     <div class="pad-actions"><button class="btn small ghost" data-skip>${icon('skip')} 先跳過</button></div>
@@ -244,11 +266,13 @@ function writeScreen(ink = null) {
   if (ink) pad.restore(ink);
   $('[data-check]').disabled = pad.strokes.length === 0;
   on('[data-p]', () => play(w.audio));
+  on('[data-guide]', () => play(ui(mode === 'audio' ? 'listen_write' : 'see_write')));
   on('[data-hint]', e => { R.hint = true; $('[data-zy]').classList.remove('hide'); rememberAnswer(pad.snapshot()); });
   on('[data-peek]', () => { pad.setGhost(!pad.ghost); });
   on('[data-undo]', () => pad.undo()); on('[data-clear]', () => pad.clear());
   on('[data-check]', checkPhase); on('[data-skip]', () => { R.skippedByUser = true; finalize({ skipped: true }); });
   // 「聽詞寫」才自動播字音；「看注音寫」不自動播，只留「聽一聽」按鈕
+  if (solo) { stopAudio(); return; } // 自己練只按鈕播放，不和字音重疊。
   const seq = [];
   if (pendingLead && S.settings.auto_voice) seq.push(pendingLead);
   pendingLead = null;
@@ -264,6 +288,7 @@ function checkPhase() {
   const w = R.w, counts = pad.countsPerCell(), exp = expectedList();
   R.counts = counts; R.short = counts.map((n, i) => exp[i] != null && n < exp[i] ? i : -1).filter(i => i >= 0);
   const fb = $('#fb');
+  stopAudio();
   if (counts.some(n => n === 0)) {
     R.phase = 'write'; pad.enabled = true; pad.setOverlay(false); app.querySelector('.prompt')?.classList.remove('hide');
     pad.setFlags(new Set(counts.flatMap((n,i)=>n===0?[i]:[])));
@@ -285,7 +310,10 @@ function checkPhase() {
     $('[data-ov]').innerHTML = ov ? `${icon('eye')} 只看我的字` : `${icon('eye')} 疊上標準字`;
   });
   pad.c.onclick = ev => { const r = pad.c.getBoundingClientRect(); const i = Math.max(0, Math.min(pad.n - 1, Math.floor((ev.clientX - r.left) / r.width * pad.n))); R.flagged.has(i) ? R.flagged.delete(i) : R.flagged.add(i); pad.setFlags(R.flagged); };
-  if (S.settings.auto_voice) { const g = guides(); if (g.checks < 1) { g.checks++; store.save(); playSeq([ui('check_hint'), ui('self_check')]); } else play(ui('self_check')); }
+  if (S.current.type === 'solo') {
+    fb.insertAdjacentHTML('beforeend', `<div class="center"><button class="btn small ghost" data-check-guide>${icon('speaker')} 聽怎麼對答案</button></div>`);
+    on('[data-check-guide]', () => play(ui('self_check')));
+  } else if (S.settings.auto_voice) { const g = guides(); if (g.checks < 1) { g.checks++; store.save(); playSeq([ui('check_hint'), ui('self_check')]); } else play(ui('self_check')); }
   on('[data-same]', () => {
     if (R.short.length && !R.overrideOk) {
       markShort();
@@ -356,7 +384,7 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
   if (!correct) e = errorInfo(skipped);
   else e = { error_type: null, error_detail: R.counts ? { component: null, stroke_index: null, expected_strokes: expectedList().reduce((a, b) => a + (b || 0), 0), written_strokes: R.counts.reduce((a, b) => a + b, 0), self_check: '一樣', count_override: countOverride || undefined, cells: w.chars.map((ch, i) => ({ char: ch.ch, expected_strokes: expectedList()[i], written_strokes: R.counts[i], flag: false })) } : null };
   if (attempt === 1) {
-    const practiceOnly = c.type === 'extra' || (c.type === 'bonus' && st.last_answered === d);
+    const practiceOnly = c.type === 'solo' || c.type === 'extra' || (c.type === 'bonus' && st.last_answered === d);
     if (practiceOnly) { st.hw_total++; if (correct) st.hw_correct++; }
     else {
       const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: S.settings.exam_mode ? S.settings.exam_date : null });
@@ -386,7 +414,8 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
 }
 
 function feedback({ correct, skipped, attempt, placement }, {silent = false} = {}) {
-  const voiced = S.settings.auto_voice && !silent;
+  stopAudio();
+  const voiced = S.current.type !== 'solo' && S.settings.auto_voice && !silent;
   const w = R.w;
   const nextBtn = `<button class="btn primary" data-next>${icon('next')} 下一個</button>`;
   const fb = $('#fb') || (() => { app.insertAdjacentHTML('beforeend', '<div class="feedback" id="fb"></div>'); return $('#fb'); })();
@@ -436,7 +465,7 @@ function endSession() {
   const c = S.current, s = S.sessions.find(x => x.session_id === c.session_id), d = today();
   s.ended_at = isoTaipei(); s.duration_sec = Math.max(1, Math.round(c.active_ms / 1000));
   if (c.type === 'placement') { S.hunt.pos += S.hunt.batch || c.queue.length; if (S.hunt.pos >= S.hunt.order.length) S.hunt.done = true; }
-  if (c.type !== 'extra' && c.type !== 'bonus') {
+  if (c.type !== 'solo' && c.type !== 'extra' && c.type !== 'bonus') {
     if (S.streak.last_date !== d) { S.streak.current = S.streak.last_date === addDays(d, -1) ? S.streak.current + 1 : 1; S.streak.best = Math.max(S.streak.best, S.streak.current); S.streak.last_date = d; }
   }
   S.pet.energy += 3; if (c.type === 'bonus') S.pet.energy += 3;   // 加碼挑戰：阿嘟多得能量
@@ -444,10 +473,10 @@ function endSession() {
   const items = S.event_log.filter(e => e.session_id === sid && e.attempt === 1);
   const good = items.filter(i => i.result === 'correct').length;
   const gold = W.filter(w => boxState(w.id) === 'gold').length, todo = W.filter(w => boxState(w.id) === 'todo').length;
-  if (S.settings.auto_voice) play(ui(c.type === 'placement' ? 'hunt_done' : 'session_done'));
+  if (c.type !== 'solo' && S.settings.auto_voice) play(ui(c.type === 'placement' ? 'hunt_done' : 'session_done'));
   app.innerHTML = `<div class="center card" style="margin:auto;position:relative;max-width:760px">${sparkles(8)}
     <img src="img/hero_happy.jpg" alt="" style="width:240px;border-radius:30px;border:3px solid var(--line)" class="pop">
-    <h1 style="font-size:40px">${c.type === 'placement' ? '尋寶完成了！' : '今天的練習完成了！'}</h1>
+    <h1 style="font-size:40px">${c.type === 'placement' ? '尋寶完成了！' : c.type === 'solo' ? '自己練完成了！' : '今天的練習完成了！'}</h1>
     ${c.type === 'placement' ? `<p style="font-size:24px">這次尋寶寫對了 <b>${good}</b> 個詞。<br>寶箱裡現在有 <b>${gold}</b> 個已收服的詞。</p>` : `<p style="font-size:24px">今天寫對了 <b>${good}</b> 個詞，${esc(S.profile.pet_name)}得到了能量。</p>`}
     ${c.type === 'placement' && !S.hunt.done ? `<p class="muted">還有 ${S.hunt.order.length - S.hunt.pos} 個詞沒有尋寶，下次再繼續。</p>` : ''}
     ${bonusOffer()}
@@ -526,7 +555,7 @@ async function parentHome() {
   const sess = S.sessions.filter(s => s.ended_at).slice().reverse().slice(0, 12);
   const exportAge = S.last_export ? `上次備份：${S.last_export.slice(0, 16).replace('T', ' ')}` : '還沒有備份過';
   app.innerHTML = `<div class="topbar"><button class="btn small" data-back>${icon('back')} 回首頁</button><h2 class="grow">家長區</h2></div>
-   <div class="card"><h3>練習紀錄</h3>${sess.length ? `<table class="t"><tr><th>日期</th><th>類型</th><th>題數</th><th></th></tr>${sess.map(s => `<tr><td>${s.date}（${weekdayZh(s.date)}）</td><td>${{ weekday: '每日', placement: '尋寶', extra: '加練', bonus: '加碼挑戰', exam: '考前複習' }[s.session_type] || s.session_type}</td><td>${S.event_log.filter(e => e.session_id === s.session_id && e.attempt === 1).length}</td><td><button class="btn small" data-rep="${s.session_id}">看報告</button></td></tr>`).join('')}</table>` : '<p class="muted">還沒有練習紀錄。</p>'}
+   <div class="card"><h3>練習紀錄</h3>${sess.length ? `<table class="t"><tr><th>日期</th><th>類型</th><th>題數</th><th></th></tr>${sess.map(s => `<tr><td>${s.date}（${weekdayZh(s.date)}）</td><td>${{ weekday: '每日', placement: '尋寶', extra: '加練', solo: '自己練', bonus: '加碼挑戰', exam: '考前複習' }[s.session_type] || s.session_type}</td><td>${S.event_log.filter(e => e.session_id === s.session_id && e.attempt === 1).length}</td><td><button class="btn small" data-rep="${s.session_id}">看報告</button></td></tr>`).join('')}</table>` : '<p class="muted">還沒有練習紀錄。</p>'}
      <div class="row"><button class="btn small" data-week>本週報告</button><button class="btn small" data-chars>${icon('book')} 以字查詢</button></div></div>
    <div class="card" style="margin-top:12px"><h3>延伸查詢</h3><p class="muted" style="font-size:16px">給家長使用的外部網站連結，會開新分頁。</p>
      <a class="btn small" href="https://stroke-order.learningweb.moe.edu.tw/" target="_blank" rel="noopener noreferrer">到教育部筆順網查詢</a></div>

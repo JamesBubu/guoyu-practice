@@ -49,7 +49,7 @@ test('pen strokes survive rest and reload; submitting with a blank cell does not
  await write(p);await p.locator('[data-check]').click();
  assert.match(await p.locator('#fb').innerText(),/還有空白/);
  assert.equal((await state(p)).records,0);
- await p.locator('[data-act=rest]').click();await p.reload();await p.locator('[data-act=resume]').click();
+ await p.locator('[data-act=rest]').click();await p.locator('.greet').waitFor();await p.reload();await p.locator('[data-act=resume]').click();
  assert.equal(await p.evaluate(()=>window.__app.pad.strokes.length),1);
  await write(p,1);await p.locator('[data-check]').click();
  await p.locator('[data-side]').click();await p.locator('#side').waitFor();
@@ -59,7 +59,7 @@ test('submitted feedback resumes without another answer or energy reward',async 
  const {page:p}=await app(t);
  await p.locator('[data-act=hunt]').click();await p.locator('[data-skip]').click();
  const prev=await state(p);assert.equal(prev.records,1);
- await p.locator('[data-act=rest]').click();await p.reload();await p.locator('[data-act=resume]').click();
+ await p.locator('[data-act=rest]').click();await p.locator('.greet').waitFor();await p.reload();await p.locator('[data-act=resume]').click();
  await p.locator('[data-next]').waitFor();assert.deepEqual(await state(p),prev);
  await p.locator('[data-next]').click();assert.equal((await state(p)).idx,1);
  assert.equal((await state(p)).records,1);
@@ -68,7 +68,7 @@ test('retry resumes as second attempt and does not count twice',async t=>{
  const {page:p}=await app(t);
  await daily(p);await p.locator('[data-go]').click();await write(p,0);await write(p,1);
  await p.locator('[data-check]').click();await p.locator('[data-diff]').click();await p.locator('[data-again]').click();await write(p,0);
- await p.locator('[data-act=rest]').click();await p.reload();await p.locator('[data-act=resume]').click();
+ await p.locator('[data-act=rest]').click();await p.locator('.greet').waitFor();await p.reload();await p.locator('[data-act=resume]').click();
  assert.equal(await p.evaluate(()=>window.__app.R.attempt),2);
  await p.locator('[data-skip]').click();
  assert.deepEqual(await p.evaluate(()=>window.__app.state.event_log.map(e=>e.attempt)),[1,2]);
@@ -135,4 +135,27 @@ test('pet rename upgrades the old default without replacing custom names or prog
  await page.reload();
  await page.locator('.greet').waitFor();
  assert.deepEqual(await page.evaluate(()=>[window.__app.state.profile.pet_name,window.__app.state.pet.energy]),['小星星',41]);
+});
+test('solo practice: spoken help, resume, and no daily scheduling changes',async t=>{
+ const {page:p}=await app(t,{width:360,height:760});
+ await p.evaluate(()=>{ window.soloAudio=[]; Audio.prototype.play=function(){window.soloAudio.push(this.src);return Promise.resolve();}; });
+ await p.getByRole('button',{name:/自己練/}).click();
+ await p.getByRole('button',{name:'聽怎麼做'}).click();
+ assert.match((await p.evaluate(()=>window.soloAudio)).at(-1),/listen_write\.mp3$/);
+ await p.getByRole('button',{name:'開始練'}).click();
+ const saved=await p.evaluate(()=>JSON.stringify(Object.values(window.__app.state.words).map(({box,next_due,last_answered})=>[box,next_due,last_answered])));
+ assert.equal((await state(p)).planned,5);
+ await p.getByRole('button',{name:'聽指示',exact:true}).click();
+ assert.match((await p.evaluate(()=>window.soloAudio)).at(-1),/(listen|see)_write\.mp3$/);
+ await write(p,0);
+ await p.locator('[data-act=rest]').click();await p.locator('.greet').waitFor();await p.reload();await p.locator('[data-act=resume]').click();
+ assert.equal(await p.evaluate(()=>window.__app.pad.strokes.length),1);
+ await write(p,1); await p.locator('[data-check]').click();
+ await p.getByRole('button',{name:'聽怎麼對答案'}).waitFor();
+ await p.locator('[data-diff]').click();await p.locator('[data-again]').click();
+ for(let i=0;i<5;i++){await p.locator('[data-skip]').click();await p.locator('[data-next]').click();}
+ await p.getByRole('heading',{name:'自己練完成了！'}).waitFor();
+ assert.equal(await p.evaluate(()=>JSON.stringify(Object.values(window.__app.state.words).map(({box,next_due,last_answered})=>[box,next_due,last_answered]))),saved);
+ await p.locator('[data-home]').click();
+ assert.equal(await p.getByText('今天完成了',{exact:true}).count(),0);
 });
