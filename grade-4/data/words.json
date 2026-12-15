@@ -1,0 +1,783 @@
+{
+ "schema_version": "1.0",
+ "source": "content/L9.json, L10.json 圈詞",
+ "words": [
+  {
+   "id": "L9-W01",
+   "lesson": 9,
+   "order": 1,
+   "word": "泰國",
+   "zhuyin": "ㄊㄞˋ ㄍㄨㄛˊ",
+   "chars": [
+    {
+     "ch": "泰",
+     "zhuyin": "ㄊㄞˋ",
+     "strokes": 10,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "氺",
+       "desc": "下面是「氺」不是「水」：中間豎鉤，左邊一點一提、右邊一撇一點，共四個小筆畫圍著中間。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "國",
+     "zhuyin": "ㄍㄨㄛˊ",
+     "strokes": 11,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L9-W01.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W02",
+   "lesson": 9,
+   "order": 2,
+   "word": "華麗",
+   "zhuyin": "ㄏㄨㄚˊ ㄌㄧˋ",
+   "chars": [
+    {
+     "ch": "華",
+     "zhuyin": "ㄏㄨㄚˊ",
+     "strokes": 12,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "筆順",
+       "target": "中間長豎",
+       "desc": "中間那一長豎從上穿到底，是最後一筆（依全字庫筆順資料，待教育部筆順網核對）；下半部的橫要數清楚。"
+      },
+      {
+       "type": "筆畫數",
+       "target": "艹",
+       "desc": "臺灣的「艹」是四筆，不是三筆。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "麗",
+     "zhuyin": "ㄌㄧˋ",
+     "strokes": 19,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L9-W02.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W03",
+   "lesson": 9,
+   "order": 3,
+   "word": "和尚",
+   "zhuyin": "ㄏㄜˊ ㄕㄤˋ",
+   "chars": [
+    {
+     "ch": "和",
+     "zhuyin": "ㄏㄜˊ",
+     "strokes": 8,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "尚",
+     "zhuyin": "ㄕㄤˋ",
+     "strokes": 8,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "⺌",
+       "desc": "上面是三筆「⺌」（中間一豎、左點、右撇），下面「冂」裡面是「口」；不要寫成「向」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L9-W03.mp3",
+   "note": "簡編本注音為ㄏㄜˊ ㄕㄤˋ；口語常念輕聲，請以課本注音為準"
+  },
+  {
+   "id": "L9-W04",
+   "lesson": 9,
+   "order": 4,
+   "word": "逛逛",
+   "zhuyin": "ㄍㄨㄤˋ ㄍㄨㄤˋ",
+   "chars": [
+    {
+     "ch": "逛",
+     "zhuyin": "ㄍㄨㄤˋ",
+     "strokes": 11,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "筆順",
+       "target": "辶",
+       "desc": "先寫裡面的「狂」，「辶」最後寫；臺灣的「辶」是四筆，最後一筆是長長的捺。"
+      },
+      {
+       "type": "形近部件",
+       "target": "犭",
+       "desc": "左邊是「犭」（反犬旁），不是「彳」。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "逛",
+     "zhuyin": "ㄍㄨㄤˋ",
+     "strokes": 11,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "筆順",
+       "target": "辶",
+       "desc": "先寫裡面的「狂」，「辶」最後寫；臺灣的「辶」是四筆，最後一筆是長長的捺。"
+      },
+      {
+       "type": "形近部件",
+       "target": "犭",
+       "desc": "左邊是「犭」（反犬旁），不是「彳」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L9-W04.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W05",
+   "lesson": 9,
+   "order": 5,
+   "word": "埃及",
+   "zhuyin": "ㄞ ㄐㄧˊ",
+   "chars": [
+    {
+     "ch": "埃",
+     "zhuyin": "ㄞ",
+     "strokes": 10,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "矢",
+       "desc": "右下是「矢」（箭），上面不出頭；不要寫成「失」。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "及",
+     "zhuyin": "ㄐㄧˊ",
+     "strokes": 4,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L9-W05.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W06",
+   "lesson": 9,
+   "order": 6,
+   "word": "尼羅河",
+   "zhuyin": "ㄋㄧˊ ㄌㄨㄛˊ ㄏㄜˊ",
+   "chars": [
+    {
+     "ch": "尼",
+     "zhuyin": "ㄋㄧˊ",
+     "strokes": 5,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "羅",
+     "zhuyin": "ㄌㄨㄛˊ",
+     "strokes": 19,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "隹",
+       "desc": "右下「隹」右邊有四條橫，要寫滿；「糸」下面是三個點。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "河",
+     "zhuyin": "ㄏㄜˊ",
+     "strokes": 8,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L9-W06.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W07",
+   "lesson": 9,
+   "order": 7,
+   "word": "地勢",
+   "zhuyin": "ㄉㄧˋ ㄕˋ",
+   "chars": [
+    {
+     "ch": "地",
+     "zhuyin": "ㄉㄧˋ",
+     "strokes": 6,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "勢",
+     "zhuyin": "ㄕˋ",
+     "strokes": 13,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏點",
+       "target": "丸",
+       "desc": "右上的「丸」有一點，最容易漏掉！下面是「力」不是「刀」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L9-W07.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W08",
+   "lesson": 9,
+   "order": 8,
+   "word": "低窪",
+   "zhuyin": "ㄉㄧ ㄨㄚ",
+   "chars": [
+    {
+     "ch": "低",
+     "zhuyin": "ㄉㄧ",
+     "strokes": 7,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "窪",
+     "zhuyin": "ㄨㄚ",
+     "strokes": 14,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "穴",
+       "desc": "上面是「穴」（寶蓋下面有兩筆「八」），不是「宀」；右下「圭」是兩個「土」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L9-W08.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W09",
+   "lesson": 9,
+   "order": 9,
+   "word": "築堤",
+   "zhuyin": "ㄓㄨˊ ㄊㄧˊ",
+   "chars": [
+    {
+     "ch": "築",
+     "zhuyin": "ㄓㄨˊ",
+     "strokes": 16,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "堤",
+     "zhuyin": "ㄊㄧˊ",
+     "strokes": 12,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "是",
+       "desc": "右邊「是」下半部：左邊短豎、右邊一捺，不要寫成「足」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L9-W09.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W10",
+   "lesson": 9,
+   "order": 10,
+   "word": "防潮",
+   "zhuyin": "ㄈㄤˊ ㄔㄠˊ",
+   "chars": [
+    {
+     "ch": "防",
+     "zhuyin": "ㄈㄤˊ",
+     "strokes": 7,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "筆畫數",
+       "target": "阝",
+       "desc": "左耳朵「阝」在臺灣寫三筆；右邊「方」上面有一點。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "潮",
+     "zhuyin": "ㄔㄠˊ",
+     "strokes": 15,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "朝",
+       "desc": "「朝」左邊是「十、日、十」，右邊是「月」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L9-W10.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W11",
+   "lesson": 9,
+   "order": 11,
+   "word": "鬱金香",
+   "zhuyin": "ㄩˋ ㄐㄧㄣ ㄒㄧㄤ",
+   "chars": [
+    {
+     "ch": "鬱",
+     "zhuyin": "ㄩˋ",
+     "strokes": 29,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "部件順序",
+       "target": "整字",
+       "desc": "分五塊記：上面「木 缶 木」、中間「冖」、下面左「鬯」右「彡」。「鬯」裡面有四點，「彡」是三撇。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "金",
+     "zhuyin": "ㄐㄧㄣ",
+     "strokes": 8,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "香",
+     "zhuyin": "ㄒㄧㄤ",
+     "strokes": 9,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L9-W11.mp3",
+   "note": null
+  },
+  {
+   "id": "L9-W12",
+   "lesson": 9,
+   "order": 12,
+   "word": "划船",
+   "zhuyin": "ㄏㄨㄚˊ ㄔㄨㄢˊ",
+   "chars": [
+    {
+     "ch": "划",
+     "zhuyin": "ㄏㄨㄚˊ",
+     "strokes": 6,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏點",
+       "target": "戈",
+       "desc": "「戈」右上有一點，不要漏！右邊是立刀「刂」。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "船",
+     "zhuyin": "ㄔㄨㄢˊ",
+     "strokes": 11,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L9-W12.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W01",
+   "lesson": 10,
+   "order": 1,
+   "word": "奇幻",
+   "zhuyin": "ㄑㄧˊ ㄏㄨㄢˋ",
+   "chars": [
+    {
+     "ch": "奇",
+     "zhuyin": "ㄑㄧˊ",
+     "strokes": 8,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "幻",
+     "zhuyin": "ㄏㄨㄢˋ",
+     "strokes": 4,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近字",
+       "target": "𠃌",
+       "desc": "右邊只有一筆「橫折鉤」，沒有撇；多一撇就變成「幼」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L10-W01.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W02",
+   "lesson": 10,
+   "order": 2,
+   "word": "旋律",
+   "zhuyin": "ㄒㄩㄢˊ ㄌㄩˋ",
+   "chars": [
+    {
+     "ch": "旋",
+     "zhuyin": "ㄒㄩㄢˊ",
+     "strokes": 11,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "右半",
+       "desc": "右上是「𠂉」（一撇一橫），右下像「足」的下半部；左邊「方」上面有一點。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "律",
+     "zhuyin": "ㄌㄩˋ",
+     "strokes": 9,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L10-W02.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W03",
+   "lesson": 10,
+   "order": 3,
+   "word": "一瞬間",
+   "zhuyin": "ㄧ ㄕㄨㄣˋ ㄐㄧㄢ",
+   "chars": [
+    {
+     "ch": "一",
+     "zhuyin": "ㄧ",
+     "strokes": 1,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "瞬",
+     "zhuyin": "ㄕㄨㄣˋ",
+     "strokes": 17,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "部件順序",
+       "target": "舜",
+       "desc": "右邊由上到下是「爫、冖、舛」；「爫」是四筆。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "間",
+     "zhuyin": "ㄐㄧㄢ",
+     "strokes": 12,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L10-W03.mp3",
+   "note": "簡編本同時列出變調讀法「ㄧˊ ㄕㄨㄣˋ ㄐㄧㄢ」；課本注音以「一」本調標示，語音檔請念自然變調"
+  },
+  {
+   "id": "L10-W04",
+   "lesson": 10,
+   "order": 4,
+   "word": "體驗",
+   "zhuyin": "ㄊㄧˇ ㄧㄢˋ",
+   "chars": [
+    {
+     "ch": "體",
+     "zhuyin": "ㄊㄧˇ",
+     "strokes": 23,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "驗",
+     "zhuyin": "ㄧㄢˋ",
+     "strokes": 23,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏點",
+       "target": "馬",
+       "desc": "「馬」下面有四點；右邊「僉」中間兩個口、下面兩個人。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L10-W04.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W05",
+   "lesson": 10,
+   "order": 5,
+   "word": "芝麻",
+   "zhuyin": "ㄓ ㄇㄚˊ",
+   "chars": [
+    {
+     "ch": "芝",
+     "zhuyin": "ㄓ",
+     "strokes": 8,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "筆畫數",
+       "target": "之",
+       "desc": "臺灣寫法「芝」共八筆：「艹」四筆、「之」四筆（依教育部辭典筆畫數與全字庫筆順，待筆順網逐筆核對）。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "麻",
+     "zhuyin": "ㄇㄚˊ",
+     "strokes": 11,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L10-W05.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W06",
+   "lesson": 10,
+   "order": 6,
+   "word": "大盜",
+   "zhuyin": "ㄉㄚˋ ㄉㄠˋ",
+   "chars": [
+    {
+     "ch": "大",
+     "zhuyin": "ㄉㄚˋ",
+     "strokes": 3,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "盜",
+     "zhuyin": "ㄉㄠˋ",
+     "strokes": 12,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏點",
+       "target": "氵",
+       "desc": "左上是「三點水」，不是兩點！很多人寫成兩點的「次」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L10-W06.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W07",
+   "lesson": 10,
+   "order": 7,
+   "word": "邁開",
+   "zhuyin": "ㄇㄞˋ ㄎㄞ",
+   "chars": [
+    {
+     "ch": "邁",
+     "zhuyin": "ㄇㄞˋ",
+     "strokes": 17,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "萬",
+       "desc": "「萬」上面是「艹」，下面是「禺」，最下面的小三角（厶）不要漏；「辶」最後寫。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "開",
+     "zhuyin": "ㄎㄞ",
+     "strokes": 12,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L10-W07.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W08",
+   "lesson": 10,
+   "order": 8,
+   "word": "臉龐",
+   "zhuyin": "ㄌㄧㄢˇ ㄆㄤˊ",
+   "chars": [
+    {
+     "ch": "臉",
+     "zhuyin": "ㄌㄧㄢˇ",
+     "strokes": 17,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "龐",
+     "zhuyin": "ㄆㄤˊ",
+     "strokes": 19,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "龍",
+       "desc": "「龍」右邊彎彎的地方有三條短橫，不要少寫。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L10-W08.mp3",
+   "note": null
+  },
+  {
+   "id": "L10-W09",
+   "lesson": 10,
+   "order": 9,
+   "word": "榮華富貴",
+   "zhuyin": "ㄖㄨㄥˊ ㄏㄨㄚˊ ㄈㄨˋ ㄍㄨㄟˋ",
+   "chars": [
+    {
+     "ch": "榮",
+     "zhuyin": "ㄖㄨㄥˊ",
+     "strokes": 14,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近字",
+       "target": "木",
+       "desc": "上面兩個「火」加「冖」，下面是「木」；換成「呂」是「營」、換成「虫」是「螢」、換成「力」是「勞」。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "華",
+     "zhuyin": "ㄏㄨㄚˊ",
+     "strokes": 12,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "筆順",
+       "target": "中間長豎",
+       "desc": "中間那一長豎從上穿到底，是最後一筆（依全字庫筆順資料，待教育部筆順網核對）；下半部的橫要數清楚。"
+      },
+      {
+       "type": "筆畫數",
+       "target": "艹",
+       "desc": "臺灣的「艹」是四筆，不是三筆。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "富",
+     "zhuyin": "ㄈㄨˋ",
+     "strokes": 12,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "一",
+       "desc": "「宀」下面先一橫、再一個口、再一個田；中間那一橫最容易漏！"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "貴",
+     "zhuyin": "ㄍㄨㄟˋ",
+     "strokes": 12,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L10-W09.mp3",
+   "note": null
+  }
+ ]
+}
