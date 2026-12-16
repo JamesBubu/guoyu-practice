@@ -140,5 +140,59 @@ export function planSession(wordIds, states, today, settings, { answeredToday = 
     newPick = req.filter(id => !st(id).seen);
     backlog = bonus.length;
   }
+  // 期末考前那一週（1/5～1/11）：已收服（第 5 盒）的詞也要至少出現一次，算在每日上限內，最久沒練的先排。
+  if (exam && ep.kind === 'final' && today < ep.examDate) {
+    const from = ep.eff.exam_weak_from || ep.eff.exam_from || addDays0(ep.examDate, -7);
+    const before = addDays0(ep.examDate, -1);
+    const daysLeft = Math.max(1, Math.round((Date.parse(before + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000) + 1);
+    const chosen = new Set([...review, ...newPick]);
+    const appearedThisWeek = id => !!(st(id).last_answered && st(id).last_answered >= from);
+    const pendingM = wordIds.filter(id => st(id).seen && st(id).box >= MASTERED && !appearedThisWeek(id))
+      .sort((a, b) => String(st(a).last_answered || '').localeCompare(String(st(b).last_answered || '')) || a.localeCompare(b));
+    // 目標在 1/10 前排完已收服的詞。若這週還沒出現的非精熟詞太多，剩下的容量不夠，就先讓非精熟詞，已收服的詞往後排。
+    const pendingN = wordIds.filter(id => (!st(id).seen || st(id).box < MASTERED) && !appearedThisWeek(id)).length;
+    const capOf = k => (k === 0 ? 15 : 12);                       // k＝距 1/11 的天數
+    let capAfter = 0; for (let k = 0; k < daysLeft - 1; k++) capAfter += capOf(k);
+    const reserveToday = Math.max(0, pendingN - capAfter);
+    let quota = Math.ceil(pendingM.length / (daysLeft > 1 ? daysLeft - 1 : 1));
+    quota = Math.max(0, Math.min(quota, total - reserveToday));
+    if (daysLeft === 1) quota = Math.min(pendingM.length, Math.max(0, total - pendingN));
+    // 先把「這週已經出現過」的重複題，換成這週還沒出現的非精熟詞，避免它們擠到考前一天才排
+    if (daysLeft > 1) {
+      const pendN = wordIds.filter(id => avail(id) && !chosen.has(id) && (!st(id).seen || st(id).box < MASTERED) && !appearedThisWeek(id)).sort(byWeak);
+      for (const id of pendN) {
+        const rep = review.find(x => st(x).seen && st(x).box < MASTERED && appearedThisWeek(x));
+        if (rep === undefined) break;
+        review.splice(review.indexOf(rep), 1); review.push(id); chosen.delete(rep); chosen.add(id);
+      }
+    }
+    const inChosen = pendingM.filter(id => chosen.has(id) && avail(id)).length;
+    const add = pendingM.filter(id => avail(id) && !chosen.has(id)).slice(0, Math.max(0, quota - inChosen));
+    const size = () => review.length + newPick.length;
+    // 需要空位時依序拿掉：① 已收服、這週已經出現過的詞 ② 不是弱詞的複習詞（還沒出現的優先保留）③ 弱詞。
+    // 被拿掉的弱詞之後幾天仍會優先出現；考前一天被拿掉又還沒出現過的，改放進加碼挑戰。
+    const rank = id => {
+      if (!st(id).seen) return 9;
+      if (pendingM.includes(id)) return 9;
+      if (st(id).box >= MASTERED) return appearedThisWeek(id) ? 0 : 9;
+      if (!isWeak(st(id))) return appearedThisWeek(id) ? 1 : 2;
+      return appearedThisWeek(id) ? 3 : 9;   // 這週還沒出現的弱詞不拿掉
+    };
+    const displaced = [];
+    for (const id of add) {
+      if (size() >= total) {
+        let best = null;
+        for (const x of review) if (rank(x) < 9 && (best === null || rank(x) <= rank(best))) best = x;   // 同分時拿掉排在後面的
+        if (best === null) break;
+        review.splice(review.indexOf(best), 1); displaced.push(best);
+      }
+      review.push(id);
+    }
+    if (ep.guaranteeDay) {
+      const now = new Set([...review, ...newPick]);
+      const moved = displaced.filter(id => st(id).seen && st(id).box < MASTERED && !appearedThisWeek(id) && !now.has(id));
+      bonus = [...bonus.filter(id => !now.has(id)), ...moved.filter(id => !bonus.includes(id))];
+    }
+  }
   return { review, learn: newPick, backlog, bonus, exam, guaranteeDay: ep.guaranteeDay, total, examKind: ep.kind, examDate: ep.examDate || null };
 }

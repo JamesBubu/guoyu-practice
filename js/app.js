@@ -7,7 +7,7 @@ import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.1.4';
+const VERSION = '0.1.5';
 let LESSONS = [], FINAL_CFG = null;
 /** 期末考範圍（預設第 7–12 課）內、而且資料已經有的詞。加入新課只要把詞加進 data/words.json。 */
 function scopeWords() { const sc = (FINAL_CFG && FINAL_CFG.scope_lessons) || null; return sc ? W.filter(w => sc.includes(w.lesson)) : W; }
@@ -162,12 +162,23 @@ function syncHuntWords() {
   if (h.done) { h.order = [...h.order.slice(0, h.pos), ...huntOrder(missing.map(id => byId[id]))]; h.pos = h.order.length - missing.length; h.done = false; h.new_lesson = true; }
   else h.order = [...h.order, ...huntOrder(missing.map(id => byId[id]))];
 }
+/** 每批 10～12 題：把剩下的詞平均分成幾批，最後一批不會只剩 1～2 題。剩下 12 題以內就一次做完。 */
+function huntBatchSize(left) {
+  if (left <= 12) return Math.max(0, left);
+  let k = Math.ceil(left / 12);
+  while (k > 1 && left / k < 10) k--;
+  return Math.min(12, Math.ceil(left / k));
+}
 function startHunt() {
   syncHuntWords();
   if (!S.hunt.order || S.hunt.done) {                                 // 第 9、10 課交錯排列
     S.hunt = { done: false, order: huntOrder(scopeWords()), pos: 0 };
   }
-  const per = Math.ceil((S.hunt.order.length - S.hunt.pos) / 2) || 11, ids = S.hunt.order.slice(S.hunt.pos, S.hunt.pos + per);   // 剩下的平均分成兩次以內
+  const left = S.hunt.order.length - S.hunt.pos;
+  // 舊版進行中的一批（例如一次 32 題）還沒做完：接著做完，不重排、不重複
+  const resumeOld = S.current && S.current.type === 'placement' && S.hunt.batch > 12 && !S.current.queue.slice(S.current.idx).some(q => !S.words[q.id]?.seen);
+  if (resumeOld) { nextItem(); return; }
+  const per = huntBatchSize(left), ids = S.hunt.order.slice(S.hunt.pos, S.hunt.pos + per);   // 每批固定 10～12 題
   S.hunt.batch = ids.length; pendingLead = ui('hunt_intro');
   startSession('placement', ids.map(id => ({ id, study: false })));
 }
@@ -264,7 +275,7 @@ function checkPhase() {
   on('[data-same]', () => {
     if (R.short.length && !R.overrideOk) {
       markShort();
-      fb.innerHTML = `<div class="bubble" style="border-color:var(--coral)">橘色那一格，好像少了一筆。對照看看哪裡不一樣？</div>
+      fb.innerHTML = `<div class="bubble" style="border-color:var(--coral)">${shortBubbleText()}對照看看哪裡不一樣？</div>
        <div class="row center" style="margin-top:10px"><button class="btn primary" data-look>我再對照看看</button><button class="btn small ghost" data-ok>我看過了，真的一樣</button></div>`;
       play('audio/ui/stroke_hint.mp3');
       on('[data-look]', () => { R.flagged = new Set(R.short); markShort(); checkPhaseUI(); });
@@ -277,6 +288,13 @@ function checkPhase() {
   on('[data-diff]', () => finalize({ correct: false }));
 }
 /* 只標真正少筆的格：粗橘框＋「這一格少了約 N 筆」 */
+/** 上方提示和格子上的標示用同一種說法：「少了約 N 筆」。 */
+function shortBubbleText() {
+  const exp = expectedList();
+  const parts = (R.short || []).map(i => `少了約 ${exp[i] - R.counts[i]} 筆`);
+  if (parts.length === 1) return `橘色那一格，${parts[0]}。`;
+  return `橘色的格子，${parts.join('、')}。`;
+}
 function markShort() {
   const exp = expectedList(), notes = {};
   for (const i of R.short || []) notes[i] = `這一格少了約 ${exp[i] - R.counts[i]} 筆`;
