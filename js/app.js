@@ -2,12 +2,19 @@ import { icon } from './icons.js';
 import { today, isoTaipei, nowMs, addDays, weekdayZh, shuffle, esc, ymdCompact, pad2 } from './util.js';
 import * as store from './store.js';
 import { Pad, setPenSeen, isPenMode, FONT as KAI } from './pad.js';
-import { applyResult, boxCounts, planModes, examActive, planSession } from './leitner.js';
+import { applyResult, boxCounts, planModes, examActive, activeExam, planSession } from './leitner.js';
 import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
+let LESSONS = [], FINAL_CFG = null;
+/** 期末考範圍（預設第 7–12 課）內、而且資料已經有的詞。加入新課只要把詞加進 data/words.json。 */
+function scopeWords() { const sc = (FINAL_CFG && FINAL_CFG.scope_lessons) || null; return sc ? W.filter(w => sc.includes(w.lesson)) : W; }
+function scopeIds() { return scopeWords().map(w => w.id); }
+/** 今天適用的考試日期（小考或期末考），沒有則 null。用來把複習日拉到考前。 */
+function activeExamDate() { const e = activeExam(S.settings, today()); return e ? e.exam_date : null; }
+function md(d) { return d ? d.slice(5).replace('-', '/') : ''; }
 const PET_STAGES = [0, 15, 40, 80, 140];
 
 /* ---------- 小工具 ---------- */
@@ -77,7 +84,7 @@ function home() {
     <div style="position:relative"><img class="scene" src="img/hero_pet_scene.jpg" alt="${esc(S.profile.hero_name)}和${esc(S.profile.pet_name)}在寫字"></div>
     <div class="menu">
       <div class="greet">嗨，${esc(S.profile.hero_name)}！</div>
-      <div class="row"><span class="chip">${icon('star')} 已收服 ${gold} / ${W.length} 個詞${(() => { const k = ids.filter(i => boxState(i) === 'known').length; return k ? `　記得了 ${k} 個` : ''; })()}</span>${doneToday ? `<span class="chip">${icon('check')} 今天完成了</span>` : ''}${examActive(S.settings, t) ? `<span class="chip">考前複習：小考 ${S.settings.exam_date.slice(5).replace('-', '/')}，兩種寫法都會練到</span>` : ''}</div>
+      <div class="row"><span class="chip">${icon('star')} 已收服 ${gold} / ${W.length} 個詞${(() => { const k = ids.filter(i => boxState(i) === 'known').length; return k ? `　記得了 ${k} 個` : ''; })()}</span>${doneToday ? `<span class="chip">${icon('check')} 今天完成了</span>` : ''}${(() => { const e = activeExam(S.settings, t); return e ? `<span class="chip">考前複習：${e.exam_kind === 'final' ? '期末考' : '小考'} ${md(e.exam_date)}，兩種寫法都會練到</span>` : ''; })()}</div>
       <div class="card pet-card"><img class="petimg" src="${petImg()}" alt="${esc(S.profile.pet_name)}"><div class="grow"><b style="font-size:22px">${esc(S.profile.pet_name)}</b> <span class="muted">第 ${st + 1} 階</span>
         <div class="energy" style="margin:8px 0"><i style="width:${nextT ? Math.min(100, (S.pet.energy - PET_STAGES[st]) / (nextT - PET_STAGES[st]) * 100) : 100}%"></i></div>
         <span class="muted" style="font-size:16px">${doneToday ? `${esc(S.profile.pet_name)}說：今天好棒！` : `${esc(S.profile.pet_name)}說：我們來練習圈詞吧！`}</span></div></div>
@@ -138,18 +145,34 @@ function startSession(type, items) {
   S.current = { session_id: sid, type, queue: items.map((it, i) => ({ ...it, mode: modes[i] })), idx: 0, seq: 0, started_ms: nowMs(), active_ms: 0 };
   store.save(); store.requestPersist(); nextItem();
 }
+/** 各課交錯排列（第 9、10、11… 課輪流），課數增加時不用改程式。 */
+function huntOrder(words) {
+  const byL = new Map(); for (const w of words) { if (!byL.has(w.lesson)) byL.set(w.lesson, []); byL.get(w.lesson).push(w.id); }
+  const lists = [...byL.keys()].sort((a, b) => a - b).map(k => byL.get(k)), o = [];
+  for (let i = 0; i < Math.max(...lists.map(l => l.length)); i++) for (const l of lists) if (l[i]) o.push(l[i]);
+  return o;
+}
+/** 新加入的課：還沒尋寶過的新詞補進尋寶。已完成尋寶的，開一輪「新課尋寶」。 */
+function syncHuntWords() {
+  const h = S.hunt, ids = scopeIds();
+  if (!h.order) return;
+  h.order = h.order.filter(id => byId[id]);
+  const missing = ids.filter(id => !h.order.includes(id) && !S.words[id].seen);
+  if (!missing.length) { if (h.pos > h.order.length) h.pos = h.order.length; return; }
+  if (h.done) { h.order = [...h.order.slice(0, h.pos), ...huntOrder(missing.map(id => byId[id]))]; h.pos = h.order.length - missing.length; h.done = false; h.new_lesson = true; }
+  else h.order = [...h.order, ...huntOrder(missing.map(id => byId[id]))];
+}
 function startHunt() {
+  syncHuntWords();
   if (!S.hunt.order || S.hunt.done) {                                 // 第 9、10 課交錯排列
-    const a = W.filter(w => w.lesson === 9).map(w => w.id), b = W.filter(w => w.lesson === 10).map(w => w.id), o = [];
-    for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) o.push(a[i]); if (b[i]) o.push(b[i]); }
-    S.hunt = { done: false, order: o, pos: 0 };
+    S.hunt = { done: false, order: huntOrder(scopeWords()), pos: 0 };
   }
   const per = Math.ceil((S.hunt.order.length - S.hunt.pos) / 2) || 11, ids = S.hunt.order.slice(S.hunt.pos, S.hunt.pos + per);   // 剩下的平均分成兩次以內
   S.hunt.batch = ids.length; pendingLead = ui('hunt_intro');
   startSession('placement', ids.map(id => ({ id, study: false })));
 }
 function startDaily() {
-  const t = today(), ids = W.map(w => w.id);
+  const t = today(), ids = scopeIds();
   const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
   const pick = planSession(ids, S.words, t, S.settings, { answeredToday: answered, allowUnseen: S.hunt.done, fixedRequired: fixedFor(t) });
   let items = [...pick.review.map(id => ({ id, study: false })), ...pick.learn.map(id => ({ id, study: !S.words[id].seen }))];
@@ -274,13 +297,13 @@ function zoomCheck(w, k = 0) {
     <div class="zoom-row"><div class="zoom-box"><div class="muted">標準字</div><canvas data-zc width="300" height="300"></canvas></div>
     <div class="zoom-box"><div class="muted">你寫的</div><canvas data-zu width="300" height="300"></canvas></div></div>
     <div class="bubble" style="font-size:26px;font-weight:700">${q}</div>
-    <div class="row center"><button class="btn primary" data-zy>${dot ? '有' : '一樣'}</button><button class="btn" data-zn>${dot ? '沒有' : '不一樣'}</button></div>`;
+    <div class="row center"><button class="btn primary" data-zoom-yes>${dot ? '有' : '一樣'}</button><button class="btn" data-zn>${dot ? '沒有' : '不一樣'}</button></div>`;
   const zc = fb.querySelector('[data-zc]'), zu = fb.querySelector('[data-zu]');
   for (const cv of [zc, zu]) { cv.style.width = '200px'; cv.style.height = '200px'; }
   { const ctx = zc.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.fillStyle = '#2f858a'; ctx.font = `250px ${KAI}`; ctx.textAlign = 'center'; ctx.fillText(ch.ch, 150, 150 + 90); }
-  { const ctx = zu.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.drawImage(src, i * cs * dpr, 0, cs * dpr, cs * dpr, 0, 0, 300, 300); }
+  pad.drawInkCell(zu, i);   // 只畫她的筆跡，不疊標準字
   fb.scrollIntoView({ block: 'nearest' });
-  on('[data-zy]', () => zoomCheck(w, k + 1));
+  on('[data-zoom-yes]', () => zoomCheck(w, k + 1));
   on('[data-zn]', () => { R.flagged.add(i); R.zoomMissed = true; finalize({ correct: false }); });
 }
 function checkPhaseUI() {      // 再對照一次：回到比對畫面（保留標記）
@@ -311,7 +334,7 @@ function finalize({ correct = false, skipped = false, countOverride = false }) {
   else e = { error_type: null, error_detail: R.counts ? { component: null, stroke_index: null, expected_strokes: expectedList().reduce((a, b) => a + (b || 0), 0), written_strokes: R.counts.reduce((a, b) => a + b, 0), self_check: '一樣', count_override: countOverride || undefined, cells: w.chars.map((ch, i) => ({ char: ch.ch, expected_strokes: expectedList()[i], written_strokes: R.counts[i], flag: false })) } : null };
   if (attempt === 1) {
     if ((c.type === 'extra' || c.type === 'bonus') && st.last_answered === d) { /* 加練、加碼不動盒子 */ }
-    else { const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: S.settings.exam_mode ? S.settings.exam_date : null }); box_before = r.box_before; box_after = r.box_after; }
+    else { const r = applyResult(st, correct, d, { kind: placement ? 'placement' : 'review', helped: R.hint, examDate: activeExamDate() }); box_before = r.box_before; box_after = r.box_after; }
     if (!correct) { st.errors.push(e.error_type); }
     st.last_wrong = !correct;
   }
@@ -405,7 +428,7 @@ function endSession() {
 
 /* ---------- 12/14 加碼挑戰（自願；跳過不顯示任何負面訊息） ---------- */
 function bonusLeft() {
-  const t = today(), ids = W.map(w => w.id);
+  const t = today(), ids = scopeIds();
   const answered = new Set(Object.entries(S.words).filter(([, w]) => w.last_answered === t).map(([id]) => id));
   const fixed = fixedFor(t);
   if (!fixed) return [];                       // 今天的必做還沒開始
@@ -486,6 +509,11 @@ async function parentHome() {
      <label class="f">小考日期<input type="date" data-exam value="${S.settings.exam_date || ''}"></label>
      <label class="f">考前複習開始日<input type="date" data-examfrom value="${S.settings.exam_from || ''}"></label>
      <label class="f"><span><input type="checkbox" data-examon ${S.settings.exam_mode ? 'checked' : ''}> 考前模式：小考前一天一定再複習一次</span></label>
+     <hr style="border:none;border-top:1px dashed var(--line);margin:10px 0">
+     <label class="f"><span><input type="checkbox" data-finalon ${S.settings.final_exam_mode ? 'checked' : ''}> 期末考前複習：弱詞優先，考前一天必做最多 15 題，可自願加碼</span></label>
+     <label class="f">期末考日期<input type="date" data-final value="${S.settings.final_exam_date || ''}"></label>
+     <label class="f">期末考前複習開始日<input type="date" data-finalfrom value="${S.settings.final_exam_from || ''}"></label>
+     <p class="muted" style="font-size:15px">期末考範圍：第 ${((FINAL_CFG && FINAL_CFG.scope_lessons) || []).join('、')} 課。目前已有詞語的課：第 ${[...new Set(W.map(w => w.lesson))].sort((a, b) => a - b).join('、')} 課。</p>
      <label class="f"><span><input type="checkbox" data-auto ${S.settings.auto_voice ? 'checked' : ''}> 進入畫面自動播放語音</span></label>
      <div class="row"><button class="btn small primary" data-savecfg>儲存設定</button><button class="btn small ghost" data-setpin>更換 PIN</button></div></div>
    <div class="card" style="margin-top:12px"><h3>關於</h3><p class="muted" style="font-size:16px">版本 ${VERSION}。沒有廣告、沒有追蹤、不收集孩子的姓名、照片或聲音；進度只存在這台裝置，只有你按「匯出」才會產生檔案。<br>
@@ -501,7 +529,7 @@ async function parentHome() {
   on('[data-share]', async () => { if (await share(fname(), exportText(), 'application/json')) { S.last_export = isoTaipei(); store.save(true); } else toast('這台裝置不支援分享，請改按「匯出進度」'); });
   on('[data-persist]', async () => { toast((await store.requestPersist()) ? '已要求持久儲存' : '瀏覽器沒有答應（加到主畫面後通常比較不會被清除）'); });
   $('[data-import]').onchange = ev => importFile(ev.target.files[0]);
-  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); S.settings.exam_date = $('[data-exam]').value || null; S.settings.exam_from = $('[data-examfrom]').value || null; S.settings.exam_mode = $('[data-examon]').checked; S.settings.auto_voice = $('[data-auto]').checked; store.save(true); toast('已儲存'); });
+  on('[data-savecfg]', () => { S.profile.hero_name = $('[data-hero]').value.trim() || '小蕓'; S.profile.pet_name = $('[data-pet]').value.trim() || '阿噗'; S.profile.child_nickname = $('[data-nick]').value.trim(); S.settings.exam_date = $('[data-exam]').value || null; S.settings.exam_from = $('[data-examfrom]').value || null; S.settings.exam_mode = $('[data-examon]').checked; S.settings.auto_voice = $('[data-auto]').checked; S.settings.final_exam_mode = $('[data-finalon]').checked; S.settings.final_exam_date = $('[data-final]').value || null; S.settings.final_exam_from = $('[data-finalfrom]').value || null; store.save(true); toast('已儲存'); });
   on('[data-setpin]', () => { S.settings.pin_hash = null; store.save(true); parentGate(); });
   on('[data-restore]', () => restoreFlow(parentHome));
   on('[data-reset]', () => { const m = modal(`<div class="center"><h3>清除全部進度？</h3><p>會先把目前資料放進一份「還原備份」，但建議先匯出。</p><div class="row center"><button class="btn" data-no>不要</button><button class="btn primary" data-yes>清除</button></div></div>`); m.querySelector('[data-no]').onclick = () => m.close(); m.querySelector('[data-yes]').onclick = async () => { m.close(); S = await store.resetAll(W); home(); }; });
@@ -559,6 +587,8 @@ async function recoveryScreen(err) {
 async function boot() {
   const data = await (await fetch('data/words.json')).json(); W = data.words; byId = Object.fromEntries(W.map(w => [w.id, w]));
   try { S = await store.load(W); } catch (e) { return recoveryScreen(e); }
+  LESSONS = data.lessons || []; FINAL_CFG = data.final_exam || null;
+  syncHuntWords(); store.save();
   try { await document.fonts.load('40px TWKai', W.map(w => w.word).join('')); } catch (e) { /* 字型載入失敗時退回系統楷體 */ }
   if (S.settings.reduce_motion) document.body.classList.add('reduce');
   window.__app = { get state() { return S; }, get pad() { return pad; }, get R() { return R; }, words: W, home, startHunt, startDaily, store, setNow: ms => { window.__fakeNow = ms; } };   // 測試用

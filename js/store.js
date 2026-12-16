@@ -20,7 +20,7 @@ export function freshState(words) {
   return {
     schema_version: SCHEMA, app: 'guoyu-juanci',
     profile: { child_nickname: '', hero_name: '小蕓', pet_name: '阿噗', created_at: isoTaipei() },
-    settings: { auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', pin_hash: null, pin_salt: null, reduce_motion: false, daily_total: 10, new_per_day: 3 },
+    settings: { auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', pin_hash: null, pin_salt: null, reduce_motion: false, daily_total: 10, new_per_day: 3, final_exam_mode: true, final_exam_date: '2027-01-12', final_exam_from: '2027-01-05' },
     words: Object.fromEntries(words.map(w => [w.id, newWordState()])),   // 圈詞模式：以「詞」為單位
     chars: {},                                                          // 生字模式（之後）：以「字」為單位，和 words 分開記錄
     char_index: {},                                                     // 每個「字」的錯誤索引（家長查詢用，不影響任何盒子）
@@ -31,7 +31,7 @@ export function freshState(words) {
 }
 function migrate(s, words) {          // 新增詞時補齊
   for (const w of words) if (!s.words[w.id]) s.words[w.id] = newWordState();
-  s.settings = Object.assign({ auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', daily_total: 10, new_per_day: 3 }, s.settings || {});
+  s.settings = Object.assign({ auto_voice: true, exam_date: '2026-12-15', exam_mode: true, exam_from: '2026-12-11', daily_total: 10, new_per_day: 3, final_exam_mode: true, final_exam_date: '2027-01-12', final_exam_from: '2027-01-05' }, s.settings || {});
   s.counters ||= {}; s.sessions ||= []; s.event_log ||= [];
   s.hunt ||= { done: false, order: null, pos: 0, session_id: null }; s.pet ||= { energy: 0 }; s.streak ||= { current: 0, best: 0, last_date: null }; s.profile ||= { child_nickname: '', hero_name: '小蕓', pet_name: '阿噗', created_at: isoTaipei() };
   s.chars ||= {}; s.char_index ||= {}; s.schema_version = SCHEMA;

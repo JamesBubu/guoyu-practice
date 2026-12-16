@@ -73,19 +73,31 @@ export class Pad {
     if (pen) { const p = ((a.p || 0) + (b.p || 0)) / 2; return base * (0.55 + (p > 0 ? p : 0.5) * 1.1); }
     return base * 1.15;
   }
-  _seg(s, i) {                                                    // 增量畫線
-    const ctx = this.ctx, pts = s.pts;
+  _seg(s, i, ctx = this.ctx) {                                  // 增量畫線
+    const pts = s.pts;
     if (pts.length === 1) { ctx.fillStyle = INK; ctx.globalAlpha = this.inkAlpha; ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, this._width(pts[0], pts[0], s.pen) / 2 + 0.6, 0, 7); ctx.fill(); ctx.globalAlpha = 1; return; }
     const a = pts[i], b = pts[i + 1]; if (!a || !b) return;
-    this._line(a, b, s.pen);
+    this._line(a, b, s.pen, ctx);
   }
-  _line(a, b, pen) {
-    const ctx = this.ctx; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  _line(a, b, pen, ctx = this.ctx) { ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const w = this._width(a, b, pen);
     ctx.globalAlpha = 0.28 * this.inkAlpha; ctx.strokeStyle = INK; ctx.lineWidth = w * 1.5;     // 鉛筆邊緣
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     ctx.globalAlpha = 0.9 * this.inkAlpha; ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  /** 只把孩子的筆跡畫到另一張畫布的某一格（不畫底線、不疊標準字）。 */
+  drawInkCell(target, index) {
+    const ctx = target.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, target.width, target.height);
+    ctx.save(); ctx.scale(target.width / this.cell, target.height / this.cell);
+    ctx.translate(-index * this.cell, 0);
+    for (const s of this.strokes) {
+      if (s.pts.length === 1) this._seg(s, 0, ctx);
+      else for (let i = 0; i + 1 < s.pts.length; i++) this._seg(s, i, ctx);
+    }
+    ctx.restore();
   }
   clear() { this.strokes = []; this.cur = null; this.activeId = null; this.render(); this.onChange(this); }
   undo() { this.strokes.pop(); this.render(); this.onChange(this); }

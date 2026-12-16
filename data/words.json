@@ -1,6 +1,6 @@
 {
  "schema_version": "1.0",
- "source": "content/L9.json, L10.json 圈詞",
+ "source": "content/L9.json, L10.json, L11.json 圈詞",
  "words": [
   {
    "id": "L9-W01",
@@ -778,6 +778,435 @@
    ],
    "audio": "audio/words/L10-W09.mp3",
    "note": null
+  },
+  {
+   "id": "L11-W01",
+   "lesson": 11,
+   "order": 1,
+   "word": "背心",
+   "zhuyin": "ㄅㄟˋ ㄒㄧㄣ",
+   "chars": [
+    {
+     "ch": "背",
+     "zhuyin": "ㄅㄟˋ",
+     "strokes": 9,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "北",
+       "desc": "上面是「北」：左半最後一筆是提，右半是「匕」；下面「月」裡面兩短橫。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "心",
+     "zhuyin": "ㄒㄧㄣ",
+     "strokes": 4,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L11-W01.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W02",
+   "lesson": 11,
+   "order": 2,
+   "word": "懷錶",
+   "zhuyin": "ㄏㄨㄞˊ ㄅㄧㄠˇ",
+   "chars": [
+    {
+     "ch": "懷",
+     "zhuyin": "ㄏㄨㄞˊ",
+     "strokes": 19,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "錶",
+     "zhuyin": "ㄅㄧㄠˇ",
+     "strokes": 16,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "表",
+       "desc": "右邊「表」上面三橫一豎，下面像「衣」的下半；左邊「金」最後兩筆是點和撇（金字旁）。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L11-W02.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W03",
+   "lesson": 11,
+   "order": 3,
+   "word": "上鎖",
+   "zhuyin": "ㄕㄤˋ ㄙㄨㄛˇ",
+   "chars": [
+    {
+     "ch": "上",
+     "zhuyin": "ㄕㄤˋ",
+     "strokes": 3,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "鎖",
+     "zhuyin": "ㄙㄨㄛˇ",
+     "strokes": 18,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "⺌",
+       "desc": "右上是「⺌」三筆，下面是「貝」（裡面兩橫，下面一撇一點）。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L11-W03.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W04",
+   "lesson": 11,
+   "order": 4,
+   "word": "鑰匙",
+   "zhuyin": "ㄧㄠˋ ˙ㄕ",
+   "chars": [
+    {
+     "ch": "鑰",
+     "zhuyin": "ㄧㄠˋ",
+     "strokes": 25,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "龠",
+       "desc": "右邊「龠」：上面「人」字頭加一橫，中間三個「口」排一排，下面像「冊」。三個口要寫齊。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "匙",
+     "zhuyin": "˙ㄕ",
+     "strokes": 11,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "匕",
+       "desc": "左邊「是」的最後一捺要拉長托住右邊的「匕」；「鑰匙」念 ˙ㄕ（輕聲），「湯匙」念 ㄔˊ。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L11-W04.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W05",
+   "lesson": 11,
+   "order": 5,
+   "word": "果汁",
+   "zhuyin": "ㄍㄨㄛˇ ㄓ",
+   "chars": [
+    {
+     "ch": "果",
+     "zhuyin": "ㄍㄨㄛˇ",
+     "strokes": 8,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "汁",
+     "zhuyin": "ㄓ",
+     "strokes": 5,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近字",
+       "target": "十",
+       "desc": "右邊是「十」；換成「干」就是流汗的「汗」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L11-W05.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W06",
+   "lesson": 11,
+   "order": 6,
+   "word": "標示",
+   "zhuyin": "ㄅㄧㄠ ㄕˋ",
+   "chars": [
+    {
+     "ch": "標",
+     "zhuyin": "ㄅㄧㄠ",
+     "strokes": 15,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "示",
+     "zhuyin": "ㄕˋ",
+     "strokes": 5,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "長短",
+       "target": "二",
+       "desc": "上面兩橫：上短下長；下面中間是豎鉤，左邊一點、右邊一點。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L11-W06.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W07",
+   "lesson": 11,
+   "order": 7,
+   "word": "迫不及待",
+   "zhuyin": "ㄆㄛˋ ㄅㄨˋ ㄐㄧˊ ㄉㄞˋ",
+   "chars": [
+    {
+     "ch": "迫",
+     "zhuyin": "ㄆㄛˋ",
+     "strokes": 9,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近字",
+       "target": "白",
+       "desc": "裡面是「白」（上面一短撇）；不要寫成追趕的「追」。「辶」最後寫。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "不",
+     "zhuyin": "ㄅㄨˋ",
+     "strokes": 4,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "及",
+     "zhuyin": "ㄐㄧˊ",
+     "strokes": 4,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "待",
+     "zhuyin": "ㄉㄞˋ",
+     "strokes": 9,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L11-W07.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W08",
+   "lesson": 11,
+   "order": 8,
+   "word": "口袋",
+   "zhuyin": "ㄎㄡˇ ㄉㄞˋ",
+   "chars": [
+    {
+     "ch": "口",
+     "zhuyin": "ㄎㄡˇ",
+     "strokes": 3,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    },
+    {
+     "ch": "袋",
+     "zhuyin": "ㄉㄞˋ",
+     "strokes": 11,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏點",
+       "target": "代",
+       "desc": "上面「代」的「弋」右上有一點，不要漏！下面是完整的「衣」。"
+      }
+     ],
+     "is_target": true
+    }
+   ],
+   "audio": "audio/words/L11-W08.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W09",
+   "lesson": 11,
+   "order": 9,
+   "word": "盒子",
+   "zhuyin": "ㄏㄜˊ ˙ㄗ",
+   "chars": [
+    {
+     "ch": "盒",
+     "zhuyin": "ㄏㄜˊ",
+     "strokes": 11,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "漏筆",
+       "target": "皿",
+       "desc": "上面「合」，下面「皿」中間有兩豎（共五筆），不要少一豎。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "子",
+     "zhuyin": "˙ㄗ",
+     "strokes": 3,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L11-W09.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W10",
+   "lesson": 11,
+   "order": 10,
+   "word": "扇子",
+   "zhuyin": "ㄕㄢˋ ˙ㄗ",
+   "chars": [
+    {
+     "ch": "扇",
+     "zhuyin": "ㄕㄢˋ",
+     "strokes": 10,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "形近部件",
+       "target": "羽",
+       "desc": "裡面是「羽」，左右兩邊各有兩個小筆畫（點、提）；外面「戶」上面是短撇。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "子",
+     "zhuyin": "˙ㄗ",
+     "strokes": 3,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L11-W10.mp3",
+   "note": null
+  },
+  {
+   "id": "L11-W11",
+   "lesson": 11,
+   "order": 11,
+   "word": "遲到",
+   "zhuyin": "ㄔˊ ㄉㄠˋ",
+   "chars": [
+    {
+     "ch": "遲",
+     "zhuyin": "ㄔˊ",
+     "strokes": 16,
+     "strokes_source": "生字(教育部簡編本)",
+     "tips": [
+      {
+       "type": "部件順序",
+       "target": "犀",
+       "desc": "裡面是「犀」：上面「尸」，中間像「水」，下面是「牛」；「辶」最後寫。"
+      }
+     ],
+     "is_target": true
+    },
+    {
+     "ch": "到",
+     "zhuyin": "ㄉㄠˋ",
+     "strokes": 8,
+     "strokes_source": "全字庫筆畫數",
+     "tips": [],
+     "is_target": false
+    }
+   ],
+   "audio": "audio/words/L11-W11.mp3",
+   "note": null
   }
- ]
+ ],
+ "lessons": [
+  {
+   "lesson": 7,
+   "title": "美味的一堂課",
+   "available": false
+  },
+  {
+   "lesson": 8,
+   "title": "建築界的長頸鹿",
+   "available": false
+  },
+  {
+   "lesson": 9,
+   "title": "請到我的家鄉來",
+   "available": true
+  },
+  {
+   "lesson": 10,
+   "title": "奇幻旋律",
+   "available": true
+  },
+  {
+   "lesson": 11,
+   "title": "兔子先生等等我",
+   "available": true
+  },
+  {
+   "lesson": 12,
+   "title": "老鞋匠和小精靈",
+   "available": false
+  }
+ ],
+ "final_exam": {
+  "scope_lessons": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "date": "2027-01-12",
+  "from": "2027-01-05"
+ }
 }

@@ -350,13 +350,13 @@ function zoomCheck(w, k = 0) {
     <div class="zoom-row"><div class="zoom-box"><div class="muted">標準字</div><canvas data-zc width="300" height="300"></canvas></div>
     <div class="zoom-box"><div class="muted">你寫的</div><canvas data-zu width="300" height="300"></canvas></div></div>
     <div class="bubble" style="font-size:26px;font-weight:700">${q}</div>
-    <div class="row center"><button class="btn primary" data-zy>${dot ? '有' : '一樣'}</button><button class="btn" data-zn>${dot ? '沒有' : '不一樣'}</button></div>`;
+    <div class="row center"><button class="btn primary" data-zoom-yes>${dot ? '有' : '一樣'}</button><button class="btn" data-zn>${dot ? '沒有' : '不一樣'}</button></div>`;
   const zc = fb.querySelector('[data-zc]'), zu = fb.querySelector('[data-zu]');
 
   { const ctx = zc.getContext('2d'); ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, 300, 300); ctx.fillStyle = '#2f858a'; ctx.font = `250px ${KAI}`; ctx.textAlign = 'center'; ctx.fillText(ch.ch, 150, 150 + 90); }
   pad.drawInkCell(zu, i);
   fb.scrollIntoView({ block: 'nearest' });
-  on('[data-zy]', () => zoomCheck(w, k + 1));
+  on('[data-zoom-yes]', () => zoomCheck(w, k + 1));
   on('[data-zn]', () => { R.flagged.add(i); R.zoomMissed = tip; finalize({ correct: false }); });
 }
 function checkPhaseUI() {      // 再對照一次：回到比對畫面（保留標記）

@@ -1,0 +1,143 @@
+{
+ "standard": "教育部《常用國字標準字體筆順學習網》",
+ "decided_by": "國文小老師",
+ "decided_at": "2026-12-16",
+ "note": "下列字的筆數或筆順以教育部為準；之後做筆順動畫或逐筆判定時不可直接使用 Hanzi Writer 資料。目前練習畫面沒有筆順動畫。",
+ "chars": {
+  "華": {
+   "lesson": 9,
+   "difference": "stroke_count",
+   "moe_strokes": 12,
+   "hw_strokes": 11,
+   "use": "moe",
+   "detail": "「艹」教育部四筆，HW 併成較少筆"
+  },
+  "逛": {
+   "lesson": 9,
+   "difference": "stroke_count",
+   "moe_strokes": 11,
+   "hw_strokes": 10,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "防": {
+   "lesson": 9,
+   "difference": "stroke_count",
+   "moe_strokes": 7,
+   "hw_strokes": 6,
+   "use": "moe",
+   "detail": "左耳旁「阝」教育部三筆，HW 兩筆"
+  },
+  "芝": {
+   "lesson": 10,
+   "difference": "stroke_count",
+   "moe_strokes": 8,
+   "hw_strokes": 6,
+   "use": "moe",
+   "detail": "教育部「艹」四筆、「之」四筆；HW 各少一筆"
+  },
+  "邁": {
+   "lesson": 10,
+   "difference": "stroke_count",
+   "moe_strokes": 17,
+   "hw_strokes": 16,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "搓": {
+   "lesson": 10,
+   "difference": "stroke_count",
+   "moe_strokes": 13,
+   "hw_strokes": 12,
+   "use": "moe",
+   "detail": "提手旁「扌」教育部三筆，HW 兩筆"
+  },
+  "遍": {
+   "lesson": 11,
+   "difference": "stroke_count",
+   "moe_strokes": 13,
+   "hw_strokes": 12,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "迫": {
+   "lesson": 11,
+   "difference": "stroke_count",
+   "moe_strokes": 9,
+   "hw_strokes": 8,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "遲": {
+   "lesson": 11,
+   "difference": "stroke_count",
+   "moe_strokes": 16,
+   "hw_strokes": 15,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "划": {
+   "lesson": 9,
+   "difference": "stroke_order",
+   "moe": "教育部：「戈」第 3 筆右上的點、第 4 筆撇",
+   "hw": "HW 相反：第 3 筆撇、第 4 筆點",
+   "use": "moe",
+   "adopted_order": "先點後撇"
+  },
+  "驗": {
+   "lesson": 10,
+   "difference": "stroke_order",
+   "moe": "教育部：「馬」第 1 筆左邊豎、第 2 筆上面橫",
+   "hw": "HW 先橫後豎",
+   "use": "moe",
+   "adopted_order": "先豎後橫"
+  },
+  "扁": {
+   "lesson": 10,
+   "difference": "stroke_order",
+   "moe": "教育部「戶」：1 上面那筆（短點）、2 左撇、3 橫折、4 內橫",
+   "hw": "HW「戶」：1 上面那筆、2 橫折、3 內橫、4 左撇",
+   "use": "moe",
+   "adopted_order": "上面那筆 → 左撇 → 橫折 → 內橫"
+  },
+  "扇": {
+   "lesson": 11,
+   "difference": "stroke_order",
+   "moe": "教育部「戶」：左撇是第 2 筆",
+   "hw": "HW「戶」：左撇是第 4 筆",
+   "use": "moe",
+   "adopted_order": "同扁"
+  },
+  "鬱": {
+   "lesson": 9,
+   "difference": "stroke_order",
+   "moe": "教育部：先寫上面中間（第 1～6 筆），再寫左邊的木（第 7～10 筆），右邊的木第 11～14 筆",
+   "hw": "HW：先寫左邊的木（第 1～4 筆），中間排在第 5～10 筆",
+   "use": "moe",
+   "adopted_order": "中間 → 左木 → 右木"
+  },
+  "勢": {
+   "lesson": 9,
+   "difference": "stroke_shape",
+   "use": "moe",
+   "detail": "第 5 筆教育部先往下再往右折，HW 是短斜筆；不要用 HW 判定第 5 筆形狀"
+  }
+ },
+ "moe_standard_chars": [
+  "划",
+  "勢",
+  "扁",
+  "扇",
+  "搓",
+  "芝",
+  "華",
+  "迫",
+  "逛",
+  "遍",
+  "遲",
+  "邁",
+  "防",
+  "驗",
+  "鬱"
+ ]
+}

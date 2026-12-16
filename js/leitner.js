@@ -56,11 +56,21 @@ export function planModes(n, rnd = Math.random) {
   for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [m[i], m[j]] = [m[j], m[i]]; }
   return m;
 }
-/** 考前期間：從考前 3 個學習日（含）起，到考試日（含）為止。 */
-export function examActive(settings, today) {
-  if (!settings.exam_mode || !settings.exam_date) return false;
-  return today <= settings.exam_date && today >= (settings.exam_from || addDays0(settings.exam_date, -3));
+/** 可以安排的考試：小考（exam_*）和期末考前複習（final_*）。期末考預設 1/5 開始、1/12 考試。 */
+export function examCandidates(settings) {
+  const out = [];
+  if (settings.exam_mode && settings.exam_date) out.push({ kind: 'quiz', exam_date: settings.exam_date, exam_from: settings.exam_from || addDays0(settings.exam_date, -3), exam_weak_from: settings.exam_weak_from || null });
+  if (settings.final_exam_mode && settings.final_exam_date) out.push({ kind: 'final', exam_date: settings.final_exam_date, exam_from: settings.final_exam_from || addDays0(settings.final_exam_date, -7), exam_weak_from: settings.final_exam_from || addDays0(settings.final_exam_date, -7) });
+  return out;
 }
+/** 今天適用的考試設定（換成 exam_* 欄位給排程用）；沒有考試期間時回傳 null。多個重疊時取考試日較早的。 */
+export function activeExam(settings, today) {
+  const c = examCandidates(settings).filter(e => today <= e.exam_date && today >= e.exam_from).sort((a, b) => a.exam_date.localeCompare(b.exam_date))[0];
+  if (!c) return null;
+  return { ...settings, exam_mode: true, exam_date: c.exam_date, exam_from: c.exam_from, exam_weak_from: c.exam_weak_from, exam_kind: c.kind };
+}
+/** 考前期間：從考前開始日（含）起，到考試日（含）為止。 */
+export function examActive(settings, today) { return !!activeExam(settings, today); }
 function addDays0(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 
 /* ---------- 考前排程（國文小老師 v0.1.0 驗收 P0-1） ----------
@@ -70,10 +80,12 @@ function addDays0(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.g
  * 其他日子：一般規則（每日 10 題、新詞 3）。 */
 export function isWeak(w) { return w.seen && (w.last_wrong === true || w.box <= 1); }
 export function examPlan(today, settings) {
-  const examDate = settings.exam_date;
-  const before = addDays0(examDate, -1);          // 12/14
-  const from = settings.exam_weak_from || addDays0(examDate, -2);   // 12/13
-  return { active: examActive(settings, today), guaranteeDay: today === before, weakFrom: today >= from && today <= examDate };
+  const eff = activeExam(settings, today);
+  if (!eff) return { active: false, guaranteeDay: false, weakFrom: false, kind: null };   // 考試日期被清空或考前模式關閉時，不計算日期
+  const examDate = eff.exam_date;
+  const before = addDays0(examDate, -1);          // 考前一天（12/14、1/11）
+  const from = eff.exam_weak_from || addDays0(examDate, -2);   // 弱詞優先開始日（12/13、1/5）
+  return { active: true, guaranteeDay: today === before, weakFrom: today >= from && today <= examDate, kind: eff.exam_kind, examDate, eff };
 }
 export function planSession(wordIds, states, today, settings, { answeredToday = new Set(), allowUnseen = true, fixedRequired = null } = {}) {
   const ep = examPlan(today, settings);
@@ -107,7 +119,7 @@ export function planSession(wordIds, states, today, settings, { answeredToday = 
   } else {
     // 12/14（考前一天）：必做最多 15 題。保證「12/13 或 12/14 至少出現一次」：
     // 先排 12/13 沒出現過的非精熟詞（弱詞優先），再排其他；15 題排不下的放進 bonus（加碼挑戰，自願）。
-    const from = settings.exam_weak_from || addDays0(settings.exam_date, -2);
+    const from = ep.eff.exam_weak_from || addDays0(ep.eff.exam_date, -2);
     const covered = id => st(id).last_answered && st(id).last_answered >= from && st(id).last_answered < today;
     const pending = wordIds.filter(id => avail(id) && (!st(id).seen || st(id).box < MASTERED) && !covered(id))
       .sort((a, b) => (st(a).seen ? 0 : 1) - (st(b).seen ? 0 : 1) || byWeak(a, b));
@@ -128,5 +140,5 @@ export function planSession(wordIds, states, today, settings, { answeredToday = 
     newPick = req.filter(id => !st(id).seen);
     backlog = bonus.length;
   }
-  return { review, learn: newPick, backlog, bonus, exam, guaranteeDay: ep.guaranteeDay, total };
+  return { review, learn: newPick, backlog, bonus, exam, guaranteeDay: ep.guaranteeDay, total, examKind: ep.kind, examDate: ep.examDate || null };
 }
