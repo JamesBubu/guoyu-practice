@@ -121,6 +121,102 @@
    "difference": "stroke_shape",
    "use": "moe",
    "detail": "第 5 筆教育部先往下再往右折，HW 是短斜筆；不要用 HW 判定第 5 筆形狀"
+  },
+  "印": {
+   "lesson": 7,
+   "difference": "stroke_count",
+   "moe_strokes": 6,
+   "hw_strokes": 5,
+   "use": "moe",
+   "detail": "左邊「𠂆＋提」：教育部豎與提分兩筆；HW 豎與提連成一筆"
+  },
+  "郁": {
+   "lesson": 7,
+   "difference": "stroke_count",
+   "moe_strokes": 9,
+   "hw_strokes": 8,
+   "use": "moe",
+   "detail": "右耳「阝」教育部兩筆（橫撇彎鉤＋豎），HW 合成一筆"
+  },
+  "薄": {
+   "lesson": 7,
+   "difference": "stroke_count",
+   "moe_strokes": 17,
+   "hw_strokes": 16,
+   "use": "moe",
+   "detail": "不在圈詞中，屬第 7 課生字。教育部 17 畫、HW 16 畫"
+  },
+  "阻": {
+   "lesson": 8,
+   "difference": "stroke_count",
+   "moe_strokes": 8,
+   "hw_strokes": 7,
+   "use": "moe",
+   "detail": "不在圈詞中，屬第 8 課生字。左耳「阝」教育部兩筆，HW 合成一筆"
+  },
+  "塔": {
+   "lesson": 8,
+   "difference": "stroke_count",
+   "moe_strokes": 13,
+   "hw_strokes": 12,
+   "use": "moe",
+   "detail": "不在圈詞中，屬第 8 課生字。下面「口」教育部三筆（豎、橫折、橫），HW 豎與橫折合成一筆"
+  },
+  "謎": {
+   "lesson": 12,
+   "difference": "stroke_count",
+   "moe_strokes": 17,
+   "hw_strokes": 16,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "通": {
+   "lesson": 8,
+   "difference": "stroke_count",
+   "moe_strokes": 11,
+   "hw_strokes": 10,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "連": {
+   "lesson": 8,
+   "difference": "stroke_count",
+   "moe_strokes": 11,
+   "hw_strokes": 10,
+   "use": "moe",
+   "detail": "「辶」教育部四筆，HW 三筆"
+  },
+  "隆": {
+   "lesson": 8,
+   "difference": "stroke_count",
+   "moe_strokes": 12,
+   "hw_strokes": 11,
+   "use": "moe",
+   "detail": "左耳「阝」教育部兩筆，HW 合成一筆"
+  },
+  "及": {
+   "lesson": 9,
+   "difference": "stroke_count",
+   "moe_strokes": 4,
+   "hw_strokes": 3,
+   "use": "moe",
+   "detail": "第 9、11 課圈詞都有（埃及、迫不及待）。教育部 4 畫、HW 3 畫"
+  },
+  "皮": {
+   "lesson": 12,
+   "difference": "stroke_order",
+   "moe_strokes": 5,
+   "hw_strokes": 5,
+   "use": "moe",
+   "detail": "教育部：1 左撇、2 橫鉤、3 中豎、4 撇、5 捺；HW：1 橫鉤、2 左撇。全字庫筆順 35254（撇起筆）與教育部一致"
+  },
+  "鎚": {
+   "lesson": 12,
+   "difference": "no_hw_data",
+   "moe_strokes": 18,
+   "hw_strokes": null,
+   "use": "moe",
+   "detail": "Hanzi Writer 沒有這個字的資料；筆數用教材／全字庫 18 畫，自我檢查只和楷體標準字對照"
   }
  },
  "moe_standard_chars": [
@@ -139,5 +235,6 @@
   "防",
   "驗",
   "鬱"
- ]
+ ],
+ "updated_at": "2026-12-16"
 }

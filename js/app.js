@@ -7,7 +7,7 @@ import { makeSessionReport, makeWeekReport, makeText } from './report.js';
 
 const app = document.getElementById('app');
 let W = [], byId = {}, S = null, R = null, pad = null, pendingLead = null;
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 let LESSONS = [], FINAL_CFG = null;
 /** 期末考範圍（預設第 7–12 課）內、而且資料已經有的詞。加入新課只要把詞加進 data/words.json。 */
 function scopeWords() { const sc = (FINAL_CFG && FINAL_CFG.scope_lessons) || null; return sc ? W.filter(w => sc.includes(w.lesson)) : W; }
